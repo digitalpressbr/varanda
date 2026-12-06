@@ -151,7 +151,7 @@
 </svg><b>Pescaria</b><span>Pesque o máximo em 1 minuto</span><small id="rec-pesca"></small></button>
   </div>
   <p class="dica">Toque no jogo que você quer jogar</p>
-  <p class="versao">versão 05/12 21:17</p>
+  <p class="versao">versão 05/12 21:20</p>
 </div>
 <div id="instalar-tela">
   <div class="inst">
@@ -341,7 +341,7 @@ window.JOGOS_CFG = (function () {
   (function () {
     const tela = document.getElementById('instalar-tela'), msg = document.getElementById('inst-msg'), passos = document.getElementById('inst-passos');
     const instalado = (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches)) || navigator.standalone === true;
-    if (instalado || !/^https?:$/.test(location.protocol) || /[?&]tablet/.test(location.search)) return;
+    if (instalado || !/^https?:$/.test(location.protocol) || /[?&]tablet/.test(location.search) || ler('sem_instalar', 0)) return;
     tela.style.display = 'flex';
     const ua = navigator.userAgent || '';
     const iphone = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -367,7 +367,7 @@ window.JOGOS_CFG = (function () {
       } else mostrarPassos();
     });
     window.addEventListener('appinstalled', function () { msg.textContent = 'Instalado! Abra pelo ícone "Jogos" na tela do celular.'; passos.style.display = 'none'; });
-    document.getElementById('btn-sem-instalar').addEventListener('click', function () { tela.style.display = 'none'; });
+    document.getElementById('btn-sem-instalar').addEventListener('click', function () { gravar('sem_instalar', 1); tela.style.display = 'none'; });
   })();
   menu.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
