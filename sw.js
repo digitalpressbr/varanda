@@ -1,11 +1,12 @@
 // Guarda os jogos no tablet para funcionarem sem internet.
-const CACHE = 'jogos-varanda-c6cb385d42';
+const CACHE = 'jogos-varanda-4df17b68ee';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icone-192.png', './icone-512.png', './icone-mascara.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
-  if (e.request.url.indexOf('checar=') !== -1) return;   // teste de internet do botão Atualizar: vai direto à rede
+  if (e.request.url.indexOf('checar=') !== -1) return;
+  if (!e.request.url.startsWith(self.location.origin)) return;   // ranking na internet: nunca guardar cópia   // teste de internet do botão Atualizar: vai direto à rede
   // a página do jogo: busca a versão nova na internet; sem internet, usa a guardada
   if (e.request.mode === 'navigate' || e.request.url.endsWith('/index.html')) {
     e.respondWith(fetch(e.request.url, { cache: 'no-store' }).then(resp => {
