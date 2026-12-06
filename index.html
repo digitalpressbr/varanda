@@ -37,23 +37,32 @@
   #aviso-atualizar { position: absolute; top: 11vmin; right: 2.5vmin; margin: 0; font-size: clamp(14px, 2.6vmin, 20px);
     background: rgba(0,0,0,.45); padding: 1vmin 2.4vmin; border-radius: 2vmin; display: none; }
   #caixa-nome { position: fixed; inset: 0; background: rgba(0,0,0,.62); display: none; align-items: flex-start; justify-content: center;
-    padding-top: 5vh; z-index: 10; }
-  .painel { background: #fff; color: #1d2b17; border-radius: 3vmin; padding: 3vmin 4vmin; width: min(92vw, 620px); box-sizing: border-box;
+    padding-top: 4vh; z-index: 10; }
+  .painel { background: #fff; color: #1d2b17; border-radius: 3vmin; padding: 3vmin 4vmin; width: min(92vw, 680px); box-sizing: border-box;
     box-shadow: 0 2vmin 0 rgba(0,0,0,.25); }
-  .painel h2 { margin: 0; font-size: clamp(24px, 5vmin, 40px); color: #2b5f25; }
-  .painel .qual { margin: .6vmin 0 2vmin; font-size: clamp(14px, 2.4vmin, 20px); color: #5a6560; }
-  #nome { width: 100%; box-sizing: border-box; font: 700 clamp(20px, 4vmin, 32px) system-ui, Roboto, Arial, sans-serif; padding: 1.6vmin 2vmin;
+  .painel h2 { margin: 0 0 2vmin; font-size: clamp(24px, 5vmin, 40px); color: #2b5f25; }
+  .painel .qual { margin: 0 0 1vmin; font-size: clamp(14px, 2.4vmin, 20px); color: #5a6560; }
+  .duas { display: flex; gap: 2.4vmin; }
+  .grande { flex: 1; appearance: none; border: 0; border-radius: 2.6vmin; color: #fff; cursor: pointer; padding: 3vmin 2vmin;
+    font: 800 clamp(20px, 4.4vmin, 36px) system-ui, Roboto, Arial, sans-serif; box-shadow: 0 1vmin 0 rgba(0,0,0,.2); }
+  .grande small { display: block; font: 600 clamp(13px, 2.2vmin, 18px) system-ui, Roboto, Arial, sans-serif; opacity: .9; margin-top: .6vmin; }
+  .grande:active { transform: translateY(.6vmin); box-shadow: 0 .4vmin 0 rgba(0,0,0,.2); }
+  .verde { background: #43a047; } .azul { background: #1e88e5; }
+  #nome, #busca { width: 100%; box-sizing: border-box; font: 700 clamp(20px, 4vmin, 32px) system-ui, Roboto, Arial, sans-serif; padding: 1.6vmin 2vmin;
     border: 3px solid #9ccc65; border-radius: 2vmin; outline: none; color: #1d2b17; -webkit-user-select: text; user-select: text; }
-  #nome:focus { border-color: #43a047; }
+  #busca { font-size: clamp(16px, 3vmin, 24px); padding: 1.2vmin 2vmin; border-color: #cfd8dc; }
+  #nome:focus, #busca:focus { border-color: #43a047; }
   #nome.erro { border-color: #e53935; }
-  #recentes { display: flex; flex-wrap: wrap; gap: 1.2vmin; margin-top: 1.6vmin; }
-  #recentes button { appearance: none; border: 2px solid #c5e1a5; background: #f1f8e9; color: #2b5f25; border-radius: 999px;
-    font: 700 clamp(15px, 2.6vmin, 22px) system-ui, Roboto, Arial, sans-serif; padding: .9vmin 2.4vmin; cursor: pointer; }
+  .erro-txt { margin: 1.2vmin 0 0; color: #c62828; font-weight: 700; font-size: clamp(15px, 2.6vmin, 22px); min-height: 1.3em; }
+  #lista-nomes { display: flex; flex-wrap: wrap; gap: 1.4vmin; margin-top: 1.8vmin; max-height: 42vh; overflow-y: auto; touch-action: pan-y; }
+  #lista-nomes button { appearance: none; border: 2px solid #a5d6a7; background: #f1f8e9; color: #1b5e20; border-radius: 999px;
+    font: 800 clamp(17px, 3vmin, 26px) system-ui, Roboto, Arial, sans-serif; padding: 1.2vmin 3vmin; cursor: pointer; }
+  #lista-nomes p { margin: 1vmin 0; color: #5a6560; font-size: clamp(15px, 2.6vmin, 20px); }
   .acoes { display: flex; gap: 2vmin; justify-content: flex-end; margin-top: 2.4vmin; }
   .acoes button { appearance: none; border: 0; border-radius: 2vmin; font: 800 clamp(18px, 3.4vmin, 28px) system-ui, Roboto, Arial, sans-serif;
     padding: 1.6vmin 4vmin; cursor: pointer; }
   #jogar { background: #43a047; color: #fff; }
-  #cancelar { background: #eceff1; color: #455a64; }
+  .acoes .sec { background: #eceff1; color: #455a64; }
   @media (orientation: portrait) {
     .cartoes { grid-template-columns: repeat(2, min(43vw, 29vh)); }
     .cartao svg { aspect-ratio: 1.5; }
@@ -118,15 +127,31 @@
 </svg><b>Pescaria</b><span>Pesque o máximo em 1 minuto</span><small id="rec-pesca"></small></button>
   </div>
   <p class="dica">Toque no jogo que você quer jogar</p>
-  <p class="versao">versão 05/12 21:10</p>
+  <p class="versao">versão 05/12 21:13</p>
 </div>
 <div id="caixa-nome">
   <div class="painel">
-    <h2>Quem vai jogar?</h2>
     <p class="qual" id="qual-jogo"></p>
-    <input id="nome" maxlength="30" autocomplete="off" autocapitalize="words" enterkeyhint="go" placeholder="Digite seu nome">
-    <div id="recentes"></div>
-    <div class="acoes"><button id="cancelar">Voltar</button><button id="jogar">JOGAR</button></div>
+    <div id="v-escolha">
+      <h2>Você já jogou aqui?</h2>
+      <div class="duas">
+        <button id="b-ja" class="grande verde">JÁ JOGUEI<small>Escolher meu nome</small></button>
+        <button id="b-novo" class="grande azul">SOU NOVO<small>Cadastrar meu nome</small></button>
+      </div>
+      <div class="acoes"><button class="sec" id="cancelar">Voltar</button></div>
+    </div>
+    <div id="v-lista">
+      <h2>Toque no seu nome</h2>
+      <input id="busca" autocomplete="off" placeholder="Procurar nome">
+      <div id="lista-nomes"></div>
+      <div class="acoes"><button class="sec volta-escolha">Voltar</button></div>
+    </div>
+    <div id="v-novo">
+      <h2>Qual é o seu nome?</h2>
+      <input id="nome" maxlength="30" autocomplete="off" autocapitalize="words" enterkeyhint="go" placeholder="Nome e sobrenome">
+      <p class="erro-txt" id="erro-nome"></p>
+      <div class="acoes"><button class="sec volta-escolha">Voltar</button><button id="jogar">JOGAR</button></div>
+    </div>
   </div>
 </div>
 <canvas id="tela-aviao" class="jogo"></canvas>
@@ -148,15 +173,15 @@ window.JOGOS_CFG = (function () {
   function lerRank(n) { const v = ler('ranking_' + n, []); return Array.isArray(v) ? v : []; }
   function salvarRank(n, nome, pontos) {
     if (!nome || !(pontos > 0)) return null;
-    const lista = lerRank(n), chave = nome.toLowerCase();
-    let item = lista.find(function (r) { return String(r.nome).toLowerCase() === chave; });
+    const lista = lerRank(n), k = chave(nome);
+    let item = lista.find(function (r) { return chave(r.nome) === k; });
     const melhorou = !item || pontos > item.pontos;
     if (!item) lista.push({ nome: nome, pontos: pontos, data: hoje() });
     else if (melhorou) { item.pontos = pontos; item.data = hoje(); item.nome = nome; }
     lista.sort(function (a, b) { return b.pontos - a.pontos; });
     const corte = lista.slice(0, 200);
     gravar('ranking_' + n, corte);
-    const pos = corte.findIndex(function (r) { return String(r.nome).toLowerCase() === chave; }) + 1;
+    const pos = corte.findIndex(function (r) { return chave(r.nome) === k; }) + 1;
     return { posicao: melhorou ? pos : 0, melhor: pos ? corte[pos - 1].pontos : pontos };
   }
 
@@ -189,42 +214,82 @@ window.JOGOS_CFG = (function () {
     } catch (e) {}
   }
 
-  // pergunta o nome antes de jogar
-  const caixa = document.getElementById('caixa-nome'), campo = document.getElementById('nome'), recentesEl = document.getElementById('recentes');
+  // pergunta quem vai jogar: quem já jogou escolhe o nome na lista, quem é novo cadastra um nome que ainda não existe
+  const caixa = document.getElementById('caixa-nome'), campo = document.getElementById('nome'), busca = document.getElementById('busca');
+  const listaEl = document.getElementById('lista-nomes'), erroEl = document.getElementById('erro-nome');
+  function chave(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[ ]+/g, ' ').trim(); }
   function formatar(t) {
     t = String(t || '').replace(/[ \t\n]+/g, ' ').trim().slice(0, 20);
     const miudas = ['da', 'das', 'de', 'do', 'dos', 'e'];
     return t.split(' ').map(function (p, i) { const m = p.toLowerCase(); return i > 0 && miudas.indexOf(m) >= 0 ? m : m.charAt(0).toUpperCase() + m.slice(1); }).join(' ').trim();
   }
+  // cadastro de jogadores (junta quem já estava nos rankings e nos nomes recentes)
+  function lerJogadores() {
+    const lista = ler('jogadores', []), vistos = {};
+    const todos = Array.isArray(lista) ? lista.slice() : [];
+    for (const j of todos) vistos[chave(j.nome)] = true;
+    const extras = ler('nomes_recentes', []).slice();
+    for (const n of nomes) for (const r of lerRank(n)) extras.push(r.nome);
+    for (const nm of extras) { const k = chave(nm); if (nm && !vistos[k]) { vistos[k] = true; todos.push({ nome: nm, ultimo: 0 }); } }
+    return todos;
+  }
+  function gravarJogadores(l) { gravar('jogadores', l); }
+  function existe(nm) { const k = chave(nm); return lerJogadores().some(function (j) { return chave(j.nome) === k; }); }
+  function ver(qual) {
+    for (const v of ['escolha', 'lista', 'novo']) document.getElementById('v-' + v).style.display = v === qual ? 'block' : 'none';
+    if (qual !== 'novo') campo.blur();
+    if (qual !== 'lista') busca.blur();
+  }
+  function montarLista() {
+    const filtro = chave(busca.value);
+    const todos = lerJogadores().sort(function (a, b) { return (b.ultimo || 0) - (a.ultimo || 0) || a.nome.localeCompare(b.nome); });
+    listaEl.innerHTML = '';
+    let n = 0;
+    for (const j of todos) {
+      if (filtro && chave(j.nome).indexOf(filtro) < 0) continue;
+      const b = document.createElement('button');
+      b.textContent = j.nome;
+      b.addEventListener('click', function () { comecar(j.nome); });
+      listaEl.appendChild(b); n++;
+    }
+    if (!n) { const p = document.createElement('p'); p.textContent = filtro ? 'Nenhum nome encontrado.' : 'Ninguém cadastrado ainda. Volte e toque em SOU NOVO.'; listaEl.appendChild(p); }
+  }
   function abrirNome(jogo) {
     escolhido = jogo;
     document.getElementById('qual-jogo').textContent = 'Jogo: ' + titulos[jogo];
-    campo.value = ''; campo.classList.remove('erro');
-    recentesEl.innerHTML = '';
-    for (const nm of ler('nomes_recentes', []).slice(0, 8)) {
-      const b = document.createElement('button');
-      b.textContent = nm;
-      b.addEventListener('click', function () { comecar(nm); });
-      recentesEl.appendChild(b);
-    }
+    campo.value = ''; campo.classList.remove('erro'); erroEl.textContent = ''; busca.value = '';
     caixa.style.display = 'flex';
-    setTimeout(function () { try { campo.focus(); } catch (e) {} }, 60);
+    ver('escolha');
   }
-  function comecar(nomeDigitado) {
-    const nm = formatar(nomeDigitado);
-    if (!nm) { campo.classList.add('erro'); campo.placeholder = 'Digite o nome para jogar'; campo.focus(); return; }
+  function comecar(nm) {
     jogador = nm;
-    const rec = ler('nomes_recentes', []).filter(function (x) { return String(x).toLowerCase() !== nm.toLowerCase(); });
-    rec.unshift(nm); gravar('nomes_recentes', rec.slice(0, 12));
-    campo.blur();
+    const lista = lerJogadores();
+    const j = lista.find(function (x) { return chave(x.nome) === chave(nm); });
+    if (j) j.ultimo = Date.now(); else lista.push({ nome: nm, ultimo: Date.now() });
+    gravarJogadores(lista);
+    campo.blur(); busca.blur();
     caixa.style.display = 'none';
     telaCheia();
     mostrar(escolhido);
   }
-  document.getElementById('jogar').addEventListener('click', function () { comecar(campo.value); });
-  document.getElementById('cancelar').addEventListener('click', function () { campo.blur(); caixa.style.display = 'none'; });
-  campo.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); comecar(campo.value); } });
-  campo.addEventListener('input', function () { campo.classList.remove('erro'); });
+  function cadastrar() {
+    const nm = formatar(campo.value);
+    if (!nm) { campo.classList.add('erro'); erroEl.textContent = 'Digite o seu nome para jogar.'; campo.focus(); return; }
+    if (existe(nm)) {
+      campo.classList.add('erro');
+      erroEl.textContent = 'Esse nome já existe. Coloque o sobrenome ou um apelido. Se é você, volte e toque em JÁ JOGUEI.';
+      campo.focus(); return;
+    }
+    comecar(nm);
+  }
+  document.getElementById('b-ja').addEventListener('click', function () { montarLista(); ver('lista'); });
+  document.getElementById('b-novo').addEventListener('click', function () { ver('novo'); setTimeout(function () { try { campo.focus(); } catch (e) {} }, 60); });
+  for (const b of document.querySelectorAll('.volta-escolha')) b.addEventListener('click', function () { ver('escolha'); });
+  document.getElementById('cancelar').addEventListener('click', function () { caixa.style.display = 'none'; });
+  document.getElementById('jogar').addEventListener('click', cadastrar);
+  campo.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); cadastrar(); } });
+  campo.addEventListener('input', function () { campo.classList.remove('erro'); erroEl.textContent = ''; });
+  busca.addEventListener('input', montarLista);
   for (const b of document.querySelectorAll('.cartao')) b.addEventListener('click', function () { telaCheia(); abrirNome(b.dataset.jogo); });
   menu.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
