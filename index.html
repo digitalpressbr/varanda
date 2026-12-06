@@ -63,11 +63,35 @@
     padding: 1.6vmin 4vmin; cursor: pointer; }
   #jogar { background: #43a047; color: #fff; }
   .acoes .sec { background: #eceff1; color: #455a64; }
+  #instalar-tela { position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 25%, #5aa845, #24521f 80%); color: #fff; overflow-y: auto; touch-action: pan-y; }
+  .inst { width: min(92vw, 560px); text-align: center; padding: 4vh 0; }
+  .inst .icone { width: clamp(96px, 24vmin, 170px); height: clamp(96px, 24vmin, 170px); border-radius: 22%; overflow: hidden; margin: 0 auto;
+    box-shadow: 0 1.6vmin 0 rgba(0,0,0,.25); }
+  .inst .icone svg { width: 100%; height: 100%; display: block; }
+  .inst h2 { margin: 3vmin 0 1vmin; font-size: clamp(30px, 8vmin, 56px); color: #ffd54f; text-shadow: 0 .06em 0 rgba(0,0,0,.35); }
+  .inst p.sub { margin: 0 0 3vmin; font-size: clamp(16px, 3.4vmin, 24px); line-height: 1.35; }
+  #btn-instalar { width: 100%; appearance: none; border: 0; border-radius: 3vmin; background: #ffd54f; color: #1d2b17; cursor: pointer;
+    font: 900 clamp(26px, 7vmin, 46px) system-ui, Roboto, Arial, sans-serif; padding: 3.4vmin 2vmin; box-shadow: 0 1.4vmin 0 #b28704;
+    animation: pulsar 1.4s ease-in-out infinite; }
+  #btn-instalar small { display: block; font: 700 clamp(14px, 2.8vmin, 20px) system-ui, Roboto, Arial, sans-serif; margin-top: .6vmin; }
+  #btn-instalar:active { transform: translateY(1vmin); box-shadow: 0 .4vmin 0 #b28704; }
+  @keyframes pulsar { 50% { transform: scale(1.04); } }
+  @media (prefers-reduced-motion: reduce) { #btn-instalar { animation: none; } }
+  #inst-passos { display: none; margin-top: 3vmin; background: rgba(0,0,0,.3); border-radius: 2.4vmin; padding: 2.4vmin 3vmin; text-align: left;
+    font-size: clamp(16px, 3.2vmin, 22px); line-height: 1.45; }
+  #inst-passos b { color: #ffd54f; }
+  #inst-msg { margin: 2.4vmin 0 0; font-weight: 800; font-size: clamp(16px, 3.4vmin, 24px); color: #b9f6ca; min-height: 1.3em; }
+  #btn-sem-instalar { appearance: none; border: 0; background: none; color: #fff; text-decoration: underline; cursor: pointer;
+    font: 600 clamp(15px, 3vmin, 20px) system-ui, Roboto, Arial, sans-serif; margin-top: 3vmin; opacity: .85; }
   @media (orientation: portrait) {
     .cartoes { grid-template-columns: repeat(2, min(43vw, 29vh)); }
     .cartao svg { aspect-ratio: 1.5; }
   }
 </style>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jogos">
+<script>window.__instalar = null; window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__instalar = e; });</script>
 </head>
 <body>
 <div id="menu">
@@ -127,7 +151,29 @@
 </svg><b>Pescaria</b><span>Pesque o máximo em 1 minuto</span><small id="rec-pesca"></small></button>
   </div>
   <p class="dica">Toque no jogo que você quer jogar</p>
-  <p class="versao">versão 05/12 21:13</p>
+  <p class="versao">versão 05/12 21:17</p>
+</div>
+<div id="instalar-tela">
+  <div class="inst">
+    <div class="icone"><svg preserveAspectRatio="xMidYMid slice" viewBox="-60 -60 120 120" aria-hidden="true">
+<rect x="-60" y="-60" width="120" height="120" fill="#6fb33f"/>
+<g stroke="rgba(0,0,0,.14)" stroke-width="2"><line x1="-56" y1="-60" x2="-56" y2="60"/><line x1="-48" y1="-60" x2="-48" y2="60"/><line x1="-40" y1="-60" x2="-40" y2="60"/><line x1="-32" y1="-60" x2="-32" y2="60"/><line x1="-24" y1="-60" x2="-24" y2="60"/><line x1="-16" y1="-60" x2="-16" y2="60"/><line x1="-8" y1="-60" x2="-8" y2="60"/><line x1="0" y1="-60" x2="0" y2="60"/><line x1="8" y1="-60" x2="8" y2="60"/><line x1="16" y1="-60" x2="16" y2="60"/><line x1="24" y1="-60" x2="24" y2="60"/><line x1="32" y1="-60" x2="32" y2="60"/><line x1="40" y1="-60" x2="40" y2="60"/><line x1="48" y1="-60" x2="48" y2="60"/><line x1="56" y1="-60" x2="56" y2="60"/></g>
+<g transform="translate(6 10) scale(5.4)" fill="rgba(0,0,0,.22)"><rect x="-5.6" y="-0.8" width="11.2" height="2.8" rx=".9"/><ellipse cx="0" cy=".4" rx="1.35" ry="4.7"/></g>
+<g transform="scale(5.4)" stroke="#a86f00" stroke-width=".25">
+<rect x="-5.6" y="-0.8" width="11.2" height="2.8" rx=".9" fill="#ffc93c"/>
+<rect x="-2.5" y="3.5" width="5" height="1.4" rx=".6" fill="#ffc93c"/>
+<ellipse cx="0" cy=".4" rx="1.35" ry="4.7" fill="#ffc93c"/>
+<rect x="-5.6" y="-0.8" width="1.4" height="2.8" rx=".7" fill="#e53935" stroke="none"/><rect x="4.2" y="-0.8" width="1.4" height="2.8" rx=".7" fill="#e53935" stroke="none"/>
+<ellipse cx="0" cy="-.9" rx=".85" ry="1.3" fill="#4fc3f7" stroke="none"/>
+<circle cx="0" cy="-4.1" r=".75" fill="#e53935" stroke="none"/>
+<ellipse cx="0" cy="-4.7" rx="2.6" ry=".32" fill="rgba(40,40,40,.45)" stroke="none"/></g></svg></div>
+    <h2>Jogos da Varanda</h2>
+    <p class="sub">4 joguinhos grátis para o celular ou tablet: avião, rio, estrada e pescaria.<br>Funciona até sem internet.</p>
+    <button id="btn-instalar">INSTALAR AGORA<small>Toque aqui e depois em Instalar</small></button>
+    <p id="inst-msg"></p>
+    <div id="inst-passos"></div>
+    <button id="btn-sem-instalar">Jogar sem instalar</button>
+  </div>
 </div>
 <div id="caixa-nome">
   <div class="painel">
@@ -291,6 +337,38 @@ window.JOGOS_CFG = (function () {
   campo.addEventListener('input', function () { campo.classList.remove('erro'); erroEl.textContent = ''; });
   busca.addEventListener('input', montarLista);
   for (const b of document.querySelectorAll('.cartao')) b.addEventListener('click', function () { telaCheia(); abrirNome(b.dataset.jogo); });
+  // tela de instalação: aparece para quem abre o link no navegador (no app instalado ela não aparece)
+  (function () {
+    const tela = document.getElementById('instalar-tela'), msg = document.getElementById('inst-msg'), passos = document.getElementById('inst-passos');
+    const instalado = (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches)) || navigator.standalone === true;
+    if (instalado || !/^https?:$/.test(location.protocol) || /[?&]tablet/.test(location.search)) return;
+    tela.style.display = 'flex';
+    const ua = navigator.userAgent || '';
+    const iphone = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const dentroDeApp = /FBAN|FBAV|Instagram|WhatsApp|Line[/]/i.test(ua) || /; wv[)]/.test(ua);
+    function mostrarPassos() {
+      let h;
+      if (iphone) h = '<b>No iPhone:</b><br>1. Abra este link no <b>Safari</b>.<br>2. Toque em <b>Compartilhar</b> (o quadrado com a seta para cima).<br>3. Toque em <b>Adicionar à Tela de Início</b> e depois em <b>Adicionar</b>.';
+      else if (dentroDeApp) h = '<b>Abra no navegador primeiro:</b><br>1. Toque nos <b>três pontinhos</b> lá em cima.<br>2. Toque em <b>Abrir no Chrome</b> (ou Abrir no navegador).<br>3. Lá, toque de novo em <b>INSTALAR AGORA</b>.';
+      else h = '<b>Se não abriu a janela de instalar:</b><br>1. Toque nos <b>três pontinhos</b> do navegador.<br>2. Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.<br>3. Confirme em <b>Instalar</b>.';
+      passos.innerHTML = h; passos.style.display = 'block';
+    }
+    if (iphone || dentroDeApp) mostrarPassos();
+    document.getElementById('btn-instalar').addEventListener('click', async function () {
+      const ev = window.__instalar;
+      if (ev) {
+        try {
+          ev.prompt();
+          const r = await ev.userChoice;
+          window.__instalar = null;
+          if (r && r.outcome === 'accepted') msg.textContent = 'Pronto! O ícone "Jogos" vai aparecer na tela do celular.';
+          else { msg.textContent = 'Instalação cancelada. Toque de novo quando quiser.'; }
+        } catch (e) { mostrarPassos(); }
+      } else mostrarPassos();
+    });
+    window.addEventListener('appinstalled', function () { msg.textContent = 'Instalado! Abra pelo ícone "Jogos" na tela do celular.'; passos.style.display = 'none'; });
+    document.getElementById('btn-sem-instalar').addEventListener('click', function () { tela.style.display = 'none'; });
+  })();
   menu.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   for (const n of nomes) cfg[n] = {
