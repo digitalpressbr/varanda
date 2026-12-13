@@ -14,7 +14,7 @@ function malha(geo, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, m); 
 
 // Junta várias peças numa malha só, com a cor de cada peça gravada nos vértices: um soldado inteiro vira poucas
 // malhas, e o celular desenha vários ao mesmo tempo sem pesar.
-function juntar(pecas) {
+export function juntar(pecas) {
   const pos = [], nor = [], uv = [], cor = [];
   for (const pc of pecas) {
     const g = pc.g.index ? pc.g.toNonIndexed() : pc.g.clone();
@@ -37,7 +37,7 @@ function juntar(pecas) {
   return out;
 }
 // peça em forma de tubo entre dois pontos (braço, perna, cano)
-function tubo(a, b, r1, r2, cor, seg = 8) {
+export function tubo(a, b, r1, r2, cor, seg = 8) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length();
   return { g: new THREE.CylinderGeometry(r2, r1, L, seg), cor, pos: A.add(B).multiplyScalar(0.5).toArray(), quat: new THREE.Quaternion().setFromUnitVectors(EIXO_Y, d.normalize()) };
 }

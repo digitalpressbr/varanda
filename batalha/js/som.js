@@ -284,6 +284,27 @@ export const tocar = {
     ruido({ dur: 0.55, f: 500, f2: 2600, q: 0.8, vol: 0.32 });
     tom({ f1: 300, f2: 950, dur: 0.45, vol: 0.12, tipo: 'sawtooth' });
   },
+  // bichos-robô: rosnado antes do bote, uivo quando a matilha chega, rugido do urso e a mordida
+  rosnado(d = 0) {
+    const v = longe(d);
+    tom({ f1: 230, f2: 150, dur: 0.42, vol: 0.26 * v, tipo: 'sawtooth', dist: true });
+    ruido({ dur: 0.42, f: 520, f2: 900, q: 1.6, vol: 0.2 * v });
+  },
+  uivo() {
+    tom({ f1: 430, f2: 780, dur: 0.5, vol: 0.13, tipo: 'triangle', ataque: 0.08, ecoQtd: 0.5 });
+    tom({ f1: 780, f2: 520, dur: 0.9, vol: 0.13, tipo: 'triangle', inicio: 0.48, ataque: 0.01, ecoQtd: 0.5 });
+  },
+  rugido(d = 0) {
+    const v = longe(d * 0.6);
+    tom({ f1: 260, f2: 120, dur: 0.95, vol: 0.34 * v, tipo: 'sawtooth', dist: true, ataque: 0.05, ecoQtd: 0.35 });
+    ruido({ dur: 0.95, f: 380, f2: 1300, q: 0.9, vol: 0.3 * v, ataque: 0.06, ecoQtd: 0.35 });
+    ruido({ dur: 0.5, f: 1800, q: 2, vol: 0.08 * v, inicio: 0.2 });
+  },
+  mordida(d = 0) {
+    const v = longe(d);
+    ruido({ dur: 0.08, f: 1700, q: 1.5, vol: 0.3 * v });
+    tom({ f1: 900, f2: 380, dur: 0.1, vol: 0.16 * v, tipo: 'square' });
+  },
   // serra do robô-serra acelerando para o rasante
   serra(d = 0) {
     const v = longe(d);

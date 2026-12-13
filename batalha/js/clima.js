@@ -148,6 +148,7 @@ export function criarClima(cena, fase, qualidade, luz) {
       }
       flocos.geometry.setDrawRange(0, n); flocos.geometry.attributes.position.needsUpdate = true;
     }
+    if (mundo.noTunel && mundo.noTunel(cam.x, cam.z)) { if (riscos) riscos.visible = false; if (flocos) flocos.visible = false; }      // dentro do túnel não chove nem neva
     somChuva(C.tipo === 'neve' ? 0 : clima.chuva);
   };
   clima.remover = () => { cena.remove(grupo); somChuva(0); };

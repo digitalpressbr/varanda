@@ -176,6 +176,8 @@ body.jogando #versao { display: none; }
 #telaGirar .pequena { font-size: 16px; }
 
 /* ---------------- versão 0.2 */
+#escuroTunel { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.6s; background: radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0.1) 18%, rgba(0,0,0,0.6) 100%); }
+body.noTunel #escuroTunel { opacity: 1; }
 #vinheta { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 58%, rgba(0,0,0,0.32) 100%); }
 #mira.tanque.recarregando { border-color: rgba(255,170,90,0.55); border-style: dashed; }
 #mira.tanque.recarregando b { background: #ffaa5a; }

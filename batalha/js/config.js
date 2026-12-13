@@ -3,7 +3,7 @@
 // "implementada: false" = fase planejada, ainda em construção.
 // "referencia" = imagem de consulta em Jogos\cameraman-referencias (fora do jogo; ver docs/referencias-visuais.md).
 
-export const VERSAO = '0.17.0';
+export const VERSAO = '0.18.0';
 
 export const BASE = {
   energiaJogador: 100,
@@ -59,7 +59,7 @@ export function municaoDaFase(n) {
 
 // Pontuação: robôs derrubados, chefe, vidas que sobraram, pontaria e tempo (quanto mais rápido, mais pontos).
 // Temporada do ranking online: sobe quando a dificuldade muda (zera o ranking e os recordes guardados nos aparelhos).
-export const TEMPORADA = 3;
+export const TEMPORADA = 4;
 // Reinício geral: quando este número sobe, os jogadores guardados em cada aparelho são apagados e cada um escolhe o nome de novo
 // (o som e os ajustes ficam). Sobe junto com a limpeza da tabela do ranking no servidor.
 export const REINICIO = 3;
@@ -78,6 +78,7 @@ export function dificuldadeDaFase(n) {
 export const PONTOS = {
   robo: 100, roboGolpe: 150, roboAliado: 40,   // robô derrubado com tiro / com o golpe de perto / pelo aliado
   soldado: 150, atirador: 200, escudeiro: 200, // soldado-robô a pé / atirador escondido atrás da árvore / robô de escudo
+  lobo: 120, urso: 400,                        // lobo-robô (corre e pula) / urso-robô (aguenta muito tiro e investe)
   chefe: 1000, chefePorFase: 250,
   vida: 300,                     // por vida que sobrou no fim
   pontariaMax: 1000,             // 100% dos tiros no alvo

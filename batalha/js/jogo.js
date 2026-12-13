@@ -14,6 +14,7 @@ import { criarSerra, criarCameramanPrivada, criarDesentupidor } from './modelos2
 import { criarSoldado, criarTiroLaser, criarCaixaSomGigante, criarFio, geoOnda, materialOnda } from './modelos3.js';
 import { criarTVManCabeca, criarMiraTorreta } from './modelos4.js';
 import { criarTVManEspadachim } from './modelos5.js';
+import { criarLoboRobo, criarUrsoRobo } from './modelos6.js';
 import { criarClima } from './clima.js';
 import { tex } from './texturas.js';
 
@@ -166,6 +167,7 @@ const milhar = n => Math.round(n).toLocaleString('pt-BR');
 const relogio = seg => Math.floor(seg / 60) + ':' + String(Math.floor(seg % 60)).padStart(2, '0');
 const CORES_TIRO = [0xffe28a, 0xffb347, 0xff7a3a, 0xff4a4a, 0xff3ad0, 0x9a6bff, 0x4ab4ff, 0x4affd2, 0xffffff, 0xffffff];
 const mostradas = new Set();
+let tunelAgora = false;
 let tutorial = null;
 
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), dirTiro = new THREE.Vector3();
@@ -995,7 +997,8 @@ function golpe() {
     const alcance = BASE.alcanceGolpe + (a.tipo === 'chefe' ? 1.4 : 0.5);
     if (d < alcance && (dx * fx + dz * fz) / (d || 1) > 0.25) {
       causarDano(a, BASE.danoGolpe, tmpV.set(a.pos.x, a.pos.y + (a.tipo === 'chefe' ? 1.7 : 0), a.pos.z), 'golpe');
-      if (a.tipo === 'drone') { a.vel.set(dx / d * 9, 3, dz / d * 9); a.estado = 'recuando'; a.t = 0.9; }
+      if (a.tipo === 'drone' && a.classe === 'urso') { a.vel.set(dx / d * 2.5, 0, dz / d * 2.5); if (a.estado === 'vindo') a.espera = Math.max(a.espera, 0.5); }      // o urso é pesado: quase não sai do lugar
+      else if (a.tipo === 'drone') { a.vel.set(dx / d * 9, 3, dz / d * 9); a.estado = 'recuando'; a.t = 0.9; }
       marcarAcerto(); tocar.impacto(); jog.tremor = Math.max(jog.tremor, 0.1); soltarFaiscas(tmpV, 6, 0x9fe8ff, 5);
     }
   }
@@ -1094,6 +1097,7 @@ function atualizarProjeteis(dt) {
 function criarInimigo(x, z, classe, arv) {
   classe = classe || fase.inimigos.tipo || 'lamina';
   if (classe === 'misto') classe = contaMisto++ % 2 ? 'serra' : 'lamina';        // fase 3 em diante: os dois voadores se alternam
+  if (classe === 'lobo' || classe === 'urso') return criarBicho(x, z, classe);
   if (classe === 'soldado' || classe === 'atirador' || classe === 'escudeiro') return criarSoldadoInimigo(x, z, classe, arv);
   const serra = classe === 'serra';
   const g = serra ? criarSerra() : criarDrone();
@@ -1122,10 +1126,11 @@ function destruirDrone(d, comPremio, fonte) {
   if (d.ajuda) { if (Math.random() < MUN.chanceDrop) criarDrop(d.pos.x, d.pos.z); return; }
   placar.robos++;
   // derrubar na mão vale mais; o aliado derrubar vale menos; soldado e atirador escondido valem mais que o voador
-  const base = d.classe === 'atirador' ? PONTOS.atirador : d.classe === 'escudeiro' ? PONTOS.escudeiro : d.classe === 'soldado' ? PONTOS.soldado : PONTOS.robo;
+  const base = d.bicho ? PONTOS[d.classe] : d.classe === 'atirador' ? PONTOS.atirador : d.classe === 'escudeiro' ? PONTOS.escudeiro : d.classe === 'soldado' ? PONTOS.soldado : PONTOS.robo;
   const pts = fonte === 'golpe' ? base + (PONTOS.roboGolpe - PONTOS.robo) : fonte === 'aliado' ? PONTOS.roboAliado : base;
   somarPontos(pts); aviso('+' + pts, 0.7, true);
-  if (Math.random() < MUN.chanceDrop) criarDrop(d.pos.x, d.pos.z);
+  if (d.classe === 'urso') { criarDrop(d.pos.x - 0.9, d.pos.z); criarDrop(d.pos.x + 0.9, d.pos.z); }      // o urso gasta muita bala: sempre devolve dois caixotinhos
+  else if (Math.random() < (d.bicho ? 1 : MUN.chanceDrop)) criarDrop(d.pos.x, d.pos.z);
 }
 function criarDrop(x, z) {
   const p = { x, z }; mundo.limitar(p, 0.5);
@@ -1165,6 +1170,15 @@ function atualizarDrones(dt) {
     for (let i = 0; i < (o.escudos || 0); i++) fila.push({ x: o.x + (i % 2 ? -6 : 6), z: o.z - 7 - i * 3, t: 2.2 + i * 2, classe: 'escudeiro' });
     if (o.escudos) agendar(3, () => dica('Robô de escudo! O tiro não passa pelo escudo: atire quando ele baixar o escudo para atirar.', 7, 'escudo'));
     for (const k of o.atiradores || []) if (mundo.troncos[k]) criarInimigo(0, 0, 'atirador', mundo.troncos[k]);
+    // bichos-robô: os lobos chegam correndo pela frente e pelas costas (pelo caminho por onde o jogador veio); o urso vem pela frente
+    for (let i = 0; i < (o.lobos || 0); i++) {
+      let p = { x: o.x + (i % 4 < 2 ? -3 : 3), z: o.z - 8 - i * 2 };
+      if (i % 2 === 1) for (let k = rastro.length - 1; k >= 0; k--) if (Math.hypot(rastro[k].x - jog.pos.x, rastro[k].z - jog.pos.z) > 27) { p = rastro[k]; break; }
+      fila.push({ x: p.x, z: p.z, t: 1.2 + i * 1.4, classe: 'lobo' });
+    }
+    for (let i = 0; i < (o.ursos || 0); i++) fila.push({ x: o.x, z: o.z - 12 - i * 5, t: 3.5 + i * 4, classe: 'urso' });
+    if (o.lobos) { tocar.uivo(); agendar(1.2, () => dica('Lobos-robô! Quando o olho piscar, ele vai pular em você: corra para o lado.', 6, 'lobo')); }
+    if (o.ursos) agendar(o.lobos && !mostradas.has('urso') ? 8 : 4.5, () => dica('Urso-robô! Quando ele levantar e rugir, corra para o lado: ele vem com tudo. Atire quando ele parar cansado.', 8, 'urso'));
     if (ini.tipo === 'serra') dica('Robôs-serra! Quando o olho piscar, saia da frente: eles avançam em linha reta.', 5, 'drones');
     else if (o.soldados) dica('Soldados-robô! Quando a luz vermelha mirar em você, corra para o lado.', 6, 'soldado');
     else dica('Robôs à vista! Mire e atire.', 3.5, 'drones');
@@ -1191,6 +1205,7 @@ function atualizarDrones(dt) {
     const v = ini.velocidade;
     const raioAtaque = jog.noTanque ? 3.4 : 2.3;
     const u = d.g.userData;
+    if (d.bicho) { atualizarBicho(d, dt, alvo, dx, dz, dist); continue; }
     if (d.chao) { atualizarSoldado(d, dt, alvo, dx, dz, dist); continue; }
     if (dist > BASE.distanciaMaximaRobo && d.estado !== 'golpe' && d.estado !== 'rasante') {
       const a = jog.yaw + Math.PI + (Math.random() - 0.5) * 3.2, R = 24 + Math.random() * 5;
@@ -1904,6 +1919,128 @@ function criarSoldadoInimigo(x, z, classe, arv) {
   drones.push(d);
   if (!arv) tocar.robo(camera.position.distanceTo(g.position));
   return d;
+}
+// ---------------------------------------------------------------- bichos-robô: lobo e urso
+// Lobo: corre em ziguezague até perto, abaixa e pisca os olhos (aviso), dá o bote em linha reta e foge para voltar.
+// Urso: anda devagar e aguenta muito tiro; de longe levanta e ruge (aviso) e investe em linha reta; depois para cansado.
+function criarBicho(x, z, classe) {
+  const ini = fase.inimigos, lobo = classe === 'lobo';
+  const cfg = fase[classe] || (lobo
+    ? { energia: Math.round(ini.energia * 0.6), velocidade: ini.velocidade * 1.2, dano: Math.round(ini.dano * 1.1) }
+    : { energia: Math.round(ini.energia * 3.5), velocidade: 3.2, dano: Math.round(ini.dano * 1.8) });
+  const g = lobo ? criarLoboRobo() : criarUrsoRobo();
+  _pt.x = x; _pt.z = z; mundo.limitar(_pt, lobo ? 0.6 : 1.1);
+  const d = {
+    tipo: 'drone', classe, chao: true, bicho: true, raio: lobo ? 0.62 : 1.0, g, pos: new THREE.Vector3(_pt.x, lobo ? 0.92 : 1.25, _pt.z), energia: cfg.energia, cfg,
+    estado: 'vindo', t: 0, tTotal: 1, vel: new THREE.Vector3(), flash: 0, ativo: true, bob: 0, espera: 0.3 + Math.random() * 0.7, yaw: 0, passo: Math.random() * 6,
+    lado: Math.random() < 0.5 ? -1 : 1, zig: Math.random() * 6, golpeFeito: false, dirx: 0, dirz: -1, alto: 0, erguido: 0, base: lobo ? 0.92 : 1.25,
+    esf: lobo ? [{ dy: 0, r: 0.55 }, { dy: 0.36, r: 0.34 }] : [{ dy: 0, r: 0.85 }, { dy: 0.55, r: 0.55 }, { dy: -0.6, r: 0.5 }],
+  };
+  g.position.set(d.pos.x, 0, d.pos.z);
+  d.yaw = Math.atan2(-(jog.pos.x - d.pos.x), -(jog.pos.z - d.pos.z)); g.rotation.y = d.yaw;
+  cena.add(g); sombra(g); criarBlob(g, lobo ? 0.7 : 1.3);
+  drones.push(d);
+  return d;
+}
+function atualizarBicho(d, dt, alvo, dx, dz, dist) {
+  const u = d.g.userData, cfg = d.cfg, lobo = d.classe === 'lobo', corpo = lobo ? 0.6 : 1.05;
+  const agora = performance.now() * 0.001;
+  let andou = 0, olhar = true, erguer = 0, alto = 0, agachar = 0, piscar = false;
+  const mover = (mx, mz, v) => {
+    _pt.x = d.pos.x + mx * v * dt; _pt.z = d.pos.z + mz * v * dt; mundo.limitar(_pt, corpo);
+    andou = Math.hypot(_pt.x - d.pos.x, _pt.z - d.pos.z) / Math.max(dt, 1e-4); d.pos.x = _pt.x; d.pos.z = _pt.z;
+  };
+  const alcance = jog.noTanque ? (lobo ? 3.2 : 4.0) : (lobo ? 1.35 : 2.3);
+  const ferir = k => {
+    if (jog.noTanque) danoTanque(cfg.dano * k * 0.7); else danoJogador(cfg.dano * k);
+    tocar.mordida(dist); soltarFaiscas(tmpV.set(d.pos.x + dx / dist * corpo, 1.2, d.pos.z + dz / dist * corpo), 5, 0xffb070, 4);
+  };
+  const empurrado = d.vel.x * d.vel.x + d.vel.z * d.vel.z > 0.2;
+  if (empurrado) {                                      // levou o golpe: escorrega para trás (o urso, bem pouco)
+    mover(d.vel.x, d.vel.z, 1); d.vel.multiplyScalar(Math.max(0, 1 - dt * 5)); andou = 0;
+  }
+  if (lobo) {
+    if (d.estado === 'vindo') {
+      d.espera -= dt; d.zig += dt * 2.4;
+      let fx, fz;
+      if (dist < 5.2) { fx = -dx / dist * 0.55 - dz / dist * d.lado; fz = -dz / dist * 0.55 + dx / dist * d.lado; }       // perto demais para o bote: roda em volta e abre distância
+      else { const lat = Math.sin(d.zig) * 0.38 * Math.min(1, dist / 9); fx = dx / dist - dz / dist * lat; fz = dz / dist + dx / dist * lat; }
+      const fl = Math.hypot(fx, fz);
+      if (!empurrado) mover(fx / fl, fz / fl, cfg.velocidade * (dist < 5.2 ? 0.8 : 1));
+      if (dist < 5.2) { olhar = false; d.dirx = fx / fl; d.dirz = fz / fl; }
+      // o bote sai de 5 a 7,5 m: dá tempo de ver o olho piscar e sair da frente
+      if (d.espera <= 0 && dist < 7.5 && (dist >= 5.2 || d.espera < -1.5)) { d.estado = 'armando'; d.t = 0.7; tocar.rosnado(dist); }
+    } else if (d.estado === 'armando') {
+      agachar = 1; piscar = true;
+      if (d.t <= 0) {
+        d.estado = 'bote'; d.dirx = dx / dist; d.dirz = dz / dist; d.t = d.tTotal = Math.min(0.95, (dist + 2.2) / 11.5); d.golpeFeito = false;
+      }
+    } else if (d.estado === 'bote') {
+      olhar = false; mover(d.dirx, d.dirz, 11.5);
+      const k = 1 - d.t / d.tTotal; alto = Math.sin(Math.PI * Math.min(1, k)) * 0.85; erguer = 0.5 - k;
+      if (!d.golpeFeito && dist < alcance) { d.golpeFeito = true; ferir(1); }
+      if (d.t <= 0) { d.estado = 'recuando'; d.t = 0.8 + Math.random() * 0.4; d.lado = Math.random() < 0.5 ? -1 : 1; d.vel.set(0, 0, 0); }
+    } else if (d.estado === 'recuando') {               // depois do bote (ou do golpe do jogador): foge de lado e volta
+      if (!empurrado) { const fx = -dx / dist * 0.55 - dz / dist * d.lado * 0.85, fz = -dz / dist * 0.55 + dx / dist * d.lado * 0.85, fl = Math.hypot(fx, fz); if (dist < 8) mover(fx / fl, fz / fl, cfg.velocidade * 0.7); olhar = dist >= 10; d.dirx = fx / fl; d.dirz = fz / fl; }
+      if (d.t <= 0) { d.estado = 'vindo'; d.espera = 0.9 + Math.random() * 0.8; }
+    }
+  } else {
+    if (d.estado === 'vindo') {
+      d.espera -= dt;
+      if (!empurrado && dist > 2.2) mover(dx / dist, dz / dist, cfg.velocidade);
+      if (d.espera <= 0 && dist < 13 && dist > 3.6) { d.estado = 'rugindo'; d.t = 1.0; tocar.rugido(dist); jog.tremor = Math.max(jog.tremor, 0.06); }
+      else if (d.espera <= 0 && dist <= 3.6) { d.estado = 'patada'; d.t = d.tTotal = 0.6; tocar.rosnado(dist); }
+    } else if (d.estado === 'rugindo') {
+      erguer = 1; piscar = true;
+      if (d.t <= 0) { d.estado = 'investida'; d.dirx = dx / dist; d.dirz = dz / dist; d.t = 1.7; d.golpeFeito = false; d.travou = 0; tocar.investida(); }
+    } else if (d.estado === 'investida') {
+      olhar = false;
+      // vira só um pouco durante a corrida: quem sai de lado escapa
+      const quer = Math.atan2(dx, dz), tem = Math.atan2(d.dirx, d.dirz), novo = tem + THREE.MathUtils.clamp(volta(quer - tem), -0.2 * dt, 0.2 * dt);
+      d.dirx = Math.sin(novo); d.dirz = Math.cos(novo);
+      mover(d.dirx, d.dirz, 11.5);
+      if (andou < 3) d.travou += dt; else d.travou = 0;
+      if (!d.golpeFeito && dist < alcance) { d.golpeFeito = true; ferir(1); jog.tremor = Math.max(jog.tremor, 0.3); }
+      if (d.t <= 0 || d.travou > 0.25 || (d.golpeFeito && d.t < 1.2)) { d.estado = 'cansado'; d.t = 2.5; }
+    } else if (d.estado === 'cansado') {
+      agachar = 1; andou = 0;
+      if (d.t <= 0) { d.estado = 'vindo'; d.espera = 0.7 + Math.random() * 0.6; }
+    } else if (d.estado === 'patada') {
+      erguer = 0.55 * (1 - d.t / d.tTotal); piscar = true;
+      if (d.t <= 0) { if (dist < alcance + 0.7) ferir(0.7); d.estado = 'vindo'; d.espera = 1.5; }
+    } else if (d.estado === 'recuando') { if (d.t <= 0) { d.estado = 'vindo'; d.espera = 0.6; } }
+  }
+  for (const o of drones) {                             // não se embolam
+    if (o === d || !o.ativo || !o.chao || o.arv) continue;
+    const sx = d.pos.x - o.pos.x, sz = d.pos.z - o.pos.z, sd = Math.hypot(sx, sz), min = corpo + (o.bicho && o.classe === 'urso' ? 1.05 : 0.6);
+    if (sd < min && sd > 0.001 && d.estado !== 'bote' && d.estado !== 'investida') { d.pos.x += sx / sd * dt * 2; d.pos.z += sz / sd * dt * 2; }
+  }
+  // luzes: olhos vermelhos; piscam branco no aviso do ataque; apagam um pouco quando o urso está cansado
+  if (d.flash > 0) { d.flash -= dt; u.luzMat.color.set(0xffffff); }
+  else if (piscar) u.luzMat.color.set(Math.sin(agora * 34) > 0 ? 0xffffff : u.corLuz);
+  else if (d.estado === 'cansado') u.luzMat.color.set(0x7a3a1a);
+  else u.luzMat.color.set(u.corLuz);
+  d.alto += (alto - d.alto) * Math.min(1, dt * 18);
+  d.erguido += (erguer - d.erguido) * Math.min(1, dt * (lobo ? 12 : 5));
+  d.pos.y = d.base + d.alto + (lobo ? 0 : d.erguido * 0.45);
+  d.g.position.set(d.pos.x, 0, d.pos.z);
+  const rumo = olhar ? Math.atan2(-dx, -dz) : Math.atan2(-d.dirx, -d.dirz);
+  d.yaw += volta(rumo - d.yaw) * Math.min(1, dt * (lobo ? 10 : 5));
+  d.g.rotation.y = d.yaw;
+  // pernas: galope (as da frente juntas, as de trás juntas) na corrida; passo cruzado andando devagar
+  const corre = andou > (lobo ? 5 : 6), amp = Math.min(1, andou / (lobo ? 6 : 3.5)) * (lobo ? 0.75 : 0.5);
+  d.passo += Math.min(andou, 16) * dt * (lobo ? 1.5 : 1.05);
+  for (const p of u.pernas) {
+    const fase0 = corre ? (p.frente ? 0 : 2.6) + (p.lado > 0 ? 0.35 : 0) : (p.frente === (p.lado > 0) ? 0 : Math.PI);
+    let alvoQ = Math.sin(d.passo + fase0) * amp, alvoJ = -Math.max(0, Math.cos(d.passo + fase0)) * amp * 1.1;
+    if (d.estado === 'bote') { alvoQ = p.frente ? 0.9 : -0.8; alvoJ = p.frente ? -0.3 : 0.2; }
+    if (agachar) { alvoQ = p.frente ? 0.35 : -0.3; alvoJ = p.frente ? -0.7 : 0.6; }
+    if (d.erguido > 0.3 && p.frente && !lobo) { alvoQ = 0.5 + Math.sin(agora * 9 + p.lado) * 0.25; alvoJ = -0.5; }       // patas da frente no ar
+    p.q.rotation.x += (alvoQ - p.q.rotation.x) * Math.min(1, dt * 14);
+    p.j.rotation.x += (alvoJ - p.j.rotation.x) * Math.min(1, dt * 14);
+  }
+  u.corpo.rotation.x += ((lobo ? d.erguido * 0.5 : d.erguido * 0.95) - (agachar && !lobo ? 0.12 : 0) - u.corpo.rotation.x) * Math.min(1, dt * 10);
+  u.fig.position.y = d.alto - agachar * (lobo ? 0.14 : 0.1) + Math.abs(Math.sin(d.passo)) * amp * (lobo ? 0.07 : 0.05);
 }
 function dispararLaser(d, dist) {
   const u = d.g.userData, cfg = d.cfg;
@@ -2687,6 +2824,7 @@ function atualizar(dt) {
   atualizarProjeteis(dt);
   atualizarTirosInimigos(dt);
   mundo.atualizar(dt, jog.pos, camera.position);
+  { const nt = mundo.noTunel(camera.position.x, camera.position.z); if (nt !== tunelAgora) { tunelAgora = nt; document.body.classList.toggle('noTunel', nt); } }
   if (clima) clima.atualizar(dt, camera.position, ((jog.noTanque ? tanque.pos.z : jog.pos.z) - D.inicio.z) / (D.entradaArena.z - D.inicio.z), mundo);
   for (const t of tracos) if (t.vida > 0) { t.vida -= dt; t.l.material.opacity = t.vida / 0.07 * 0.9; if (t.vida <= 0) t.l.visible = false; }
   for (const f of faiscas) if (f.vida > 0) {
@@ -2767,7 +2905,7 @@ window.__cm = {
   get tanque() { return tanque; }, get aliado() { return aliado; }, get chefe() { return chefe; }, get clima() { return clima; }, irParaMenu,
   get drones() { return drones; }, get mundo() { return mundo; }, get dados() { return dados; },
   get placar() { return placar; }, VM, camVM, ak, cenaVM, sincronizarRanking, desenharRanking, listaDoRanking, get tirosInimigos() { return tirosInimigos; }, get ondasSom() { return ondasSom; }, get fio() { return fio; }, get fila() { return fila; }, get mun() { return MUN; }, get fase() { return fase; }, contaDaFase, causarDano,
-  comecarFase, pausar, retomar, danoJogador, renderer, camera, cena, sol, aplicarNivel,
+  comecarFase, pausar, retomar, danoJogador, renderer, camera, cena, sol, aplicarNivel, criarInimigo,
   // teste automático: anda o jogo "seg" segundos de uma vez, sem depender da tela estar visível
   avancar(seg, passo = 1 / 60) {
     const n = Math.round(seg / passo);

@@ -84,9 +84,9 @@ export const DESENHO_FASE2 = {
   ],
   ondas: [
     { gatilhoZ: -14, n: 2, x: -18, z: -34 },
-    { gatilhoZ: -50, n: 2, x: -10, z: -78 },
+    { gatilhoZ: -50, n: 2, x: -10, z: -78, lobos: 1 },
     { gatilhoZ: -84, n: 3, x: 18, z: -108 },
-    { gatilhoZ: -124, n: 3, x: 12, z: -152 },
+    { gatilhoZ: -124, n: 3, x: 12, z: -152, lobos: 2 },
     { gatilhoZ: -164, n: 3, x: 3, z: -188 },
   ],
   // enfeites que só esta fase tem
@@ -111,6 +111,7 @@ export const DESENHO_FASE3 = {
   tanque: { x: 14, z: -71, rumo: 0 },
   checkpoints: [{ x: 0, z: 3 }, { x: -7, z: -23 }, { x: 7, z: -58 }, { x: 4, z: -93 }, { x: 4, z: -150 }, { x: -1, z: -168 }],
   entradaArena: { x: 0, z: -210 },
+  tuneis: [{ ax: -0.96, az: -195.5, bx: 0.03, bz: -208.4, r: 5 }],          // túnel de pedra na chegada da arena
   arena: { x: 0, z: -234, r: 25 },
   bifurcacao: {
     gatilhoZ: -80,
@@ -139,10 +140,10 @@ export const DESENHO_FASE3 = {
   ],
   // em cada onda: "n" voadores, "soldados" a pé e os atiradores (número da árvore grossa em que cada um se esconde)
   ondas: [
-    { gatilhoZ: -12, n: 1, x: -8, z: -36, soldados: 1, atiradores: [0] },
+    { gatilhoZ: -12, n: 1, x: -8, z: -36, soldados: 1, atiradores: [0], lobos: 1 },
     { gatilhoZ: -46, n: 2, x: 8, z: -70, soldados: 1, atiradores: [3, 5] },
-    { gatilhoZ: -86, n: 2, x: 4, z: -122, soldados: 2, atiradores: [6, 7] },
-    { gatilhoZ: -140, n: 2, x: -2, z: -180, soldados: 2, atiradores: [8, 9] },
+    { gatilhoZ: -86, n: 1, x: 4, z: -122, soldados: 2, atiradores: [6, 7], lobos: 2 },
+    { gatilhoZ: -140, n: 1, x: -2, z: -180, soldados: 2, atiradores: [8, 9], ursos: 1 },
     { gatilhoZ: -176, n: 2, x: 0, z: -202, soldados: 2, atiradores: [11] },
   ],
 };
@@ -200,10 +201,10 @@ export const DESENHO_FASE4 = {
   // em cada onda: "n" voadores, "soldados" a pé e os atiradores (número da árvore grossa em que cada um se esconde)
   ondas: [
     { gatilhoZ: -14, n: 1, x: 6, z: -40, soldados: 1, atiradores: [0] },
-    { gatilhoZ: -48, n: 2, x: -6, z: -74, soldados: 1, atiradores: [3] },
+    { gatilhoZ: -48, n: 1, x: -6, z: -74, soldados: 1, atiradores: [3], lobos: 2 },
     { gatilhoZ: -88, n: 1, x: 0, z: -122, soldados: 2, atiradores: [5] },
-    { gatilhoZ: -126, n: 2, x: 0, z: -150, soldados: 2, atiradores: [6, 7] },
-    { gatilhoZ: -168, n: 2, x: 4, z: -204, soldados: 2, atiradores: [8, 9] },
+    { gatilhoZ: -126, n: 1, x: 0, z: -150, soldados: 2, atiradores: [6, 7], lobos: 1 },
+    { gatilhoZ: -168, n: 1, x: 4, z: -204, soldados: 2, atiradores: [8, 9], ursos: 1 },
     { gatilhoZ: -200, n: 2, x: 2, z: -220, soldados: 2, atiradores: [11] },
   ],
 };
@@ -224,6 +225,7 @@ export const DESENHO_FASE5 = {
   tanque: { x: -11, z: -116, rumo: 0 },
   checkpoints: [{ x: 0, z: 3 }, { x: -5, z: -25 }, { x: 3, z: -58 }, { x: 1, z: -97 }, { x: -1, z: -131 }, { x: 0, z: -192 }, { x: -3, z: -211 }],
   entradaArena: { x: 0, z: -247 },
+  tuneis: [{ ax: -1.95, az: -233.3, bx: 0, bz: -245.4, r: 5 }],        // túnel de pedra na chegada da arena
   arena: { x: 0, z: -271, r: 25 },
   gelo: [{ x: 4, z: -78, r: 12.5 }],
   bifurcacao: {
@@ -255,11 +257,11 @@ export const DESENHO_FASE5 = {
   ],
   // em cada onda: "n" voadores, "soldados" a pé, "escudos" (robôs de escudo) e os atiradores (número da árvore grossa)
   ondas: [
-    { gatilhoZ: -14, n: 1, x: -6, z: -38, soldados: 1, atiradores: [0] },
+    { gatilhoZ: -14, n: 1, x: -6, z: -38, soldados: 1, atiradores: [0], lobos: 1 },
     { gatilhoZ: -52, n: 2, x: 4, z: -80, soldados: 1, escudos: 1, atiradores: [3] },
-    { gatilhoZ: -92, n: 1, x: -4, z: -114, escudos: 1, atiradores: [5] },
+    { gatilhoZ: -92, n: 0, x: -4, z: -114, escudos: 1, atiradores: [5], ursos: 1 },
     { gatilhoZ: -142, n: 2, x: 0, z: -168, soldados: 2, atiradores: [6, 7] },
-    { gatilhoZ: -184, n: 2, x: -4, z: -221, soldados: 1, escudos: 1, atiradores: [8, 9] },
+    { gatilhoZ: -184, n: 1, x: -4, z: -221, escudos: 1, atiradores: [8, 9], lobos: 2 },
     { gatilhoZ: -216, n: 2, x: -2, z: -237, soldados: 1, escudos: 1, atiradores: [11] },
   ],
 };
@@ -485,6 +487,7 @@ export function criarMundo(cena, fase, qualidade) {
   ];
   const COMP = 12.6;
   for (const a of arvFogoDef) { a.bx = a.x + Math.cos(a.ang) * COMP; a.bz = a.z - Math.sin(a.ang) * COMP; }
+  const pertoDeTunel = (px, pz, folga) => (D.tuneis || []).some(T => { pontoNoSegmento(px, pz, T, _q); return Math.hypot(px - _q.x, pz - _q.z) < T.r + folga; });
   const pertoDaQueda = (px, pz) => arvFogoDef.some(a => {
     pontoNoSegmento(px, pz, { ax: a.x, az: a.z, bx: a.bx, bz: a.bz }, _q);
     return Math.hypot(px - _q.x, pz - _q.z) < 2.6;
@@ -501,7 +504,7 @@ export function criarMundo(cena, fase, qualidade) {
       const d = mundo.distCaminho(px, pz);
       if (d < 1.9 || d > qualidade.faixaArvore) continue;
       if (rnd() > 1.1 - d / qualidade.faixaArvore * 0.5) continue;
-      if (pertoDaQueda(px, pz)) continue;
+      if (pertoDaQueda(px, pz) || pertoDeTunel(px, pz, 3.6)) continue;
       pontos.push({ x: px, z: pz, y: alturaChao(px, pz, d) - 0.15, h: 0.85 + rnd() * 0.7, tipo: rnd() < (mata.pinho ?? 0.58) ? 0 : 1, cor: rnd() });
     }
   }
@@ -862,6 +865,54 @@ export function criarMundo(cena, fase, qualidade) {
     }
   }
   mundo.noGelo = (x, z) => { for (const G of mundo.gelos) if (Math.hypot(x - G.x, z - G.z) < G.r - 0.3) return true; return false; };
+
+  // ---------------- túneis de pedra: o caminho passa por dentro de um morro de pedras. Por dentro é escuro, com arcos
+  // de aço e lâmpadas no teto. As paredes ficam fora da faixa do caminho: quem passa a pé passa de tanque.
+  mundo.tuneis = D.tuneis || [];
+  for (const T of mundo.tuneis) {
+    const dxT = T.bx - T.ax, dzT = T.bz - T.az, L = Math.hypot(dxT, dzT), R = T.r + 0.45;
+    const g = new THREE.Group(); g.position.set((T.ax + T.bx) / 2, 0, (T.az + T.bz) / 2); g.rotation.y = Math.atan2(dxT, dzT);     // o túnel corre no eixo z do grupo
+    const tAb = tPedra.clone(); tAb.wrapS = tAb.wrapT = THREE.RepeatWrapping; tAb.repeat.set(5, Math.max(2, Math.round(L / 3.5))); tAb.needsUpdate = true;
+    const gAb = new THREE.CylinderGeometry(R, R, L, 18, 1, true, Math.PI / 2, Math.PI); gAb.rotateX(Math.PI / 2);
+    const ab = new THREE.Mesh(gAb, new THREE.MeshLambertMaterial({ map: tAb, color: 0x77736c, side: THREE.DoubleSide }));
+    ab.receiveShadow = true; g.add(ab);
+    const mTopo = cen.neve ? mPedraGrande.clone() : mPedraGrande; if (cen.neve) mTopo.color.set(0xe6ecf2);
+    const pedra = (x, y, z, sx, sy, sz, m, semente) => {
+      const p = new THREE.Mesh(geoPedra(semente), m); p.position.set(x, y, z); p.scale.set(sx, sy, sz); p.rotation.y = semente * 1.3;
+      p.castShadow = true; p.receiveShadow = true; g.add(p);
+    };
+    const n = Math.max(3, Math.round(L / 2.7));
+    for (let k = 0; k < n; k++) {                                   // o morro: pedras grandes dos dois lados e em cima
+      const z = -L / 2 + (k + 0.5) * L / n, s0 = 11 + k * 3.1 + T.ax;
+      pedra(-(R + 3.2), 1.2, z, 3.3, 5.2 + (k % 2) * 0.8, 3.4, mPedraGrande, s0);
+      pedra(R + 3.2, 1.2, z, 3.3, 5.0 + ((k + 1) % 2) * 0.9, 3.4, mPedraGrande, s0 + 1.7);
+      pedra(-(R * 0.71 + 1.9), R * 0.71 + 1.5, z, 2.9, 3.0, 3.2, mPedraGrande, s0 + 0.9);       // ombros do morro
+      pedra(R * 0.71 + 1.9, R * 0.71 + 1.4, z, 2.9, 3.0, 3.2, mPedraGrande, s0 + 3.6);
+      pedra(-R * 0.4, R + 1.25, z, 3.6, 2.0, 3.2, mTopo, s0 + 2.9);
+      pedra(R * 0.4, R + 1.3, z, 3.6, 1.9, 3.2, mTopo, s0 + 4.3);
+    }
+    for (const lado of [-1, 1]) for (let k = 0; k <= 8; k++) {       // boca do túnel: arco de pedras em volta da entrada
+      const a = Math.PI * k / 8, rr = R + 1.25;
+      pedra(Math.cos(a) * rr, Math.max(0.5, Math.sin(a) * rr), lado * (L / 2 + 0.1), 1.5, 2.0 + (k % 3) * 0.25, 1.3, k > 1 && k < 7 ? mTopo : mPedraGrande, 31 + k * 2.3 + lado);
+    }
+    const mArco = new THREE.MeshStandardMaterial({ color: 0x5b4a3c, metalness: 0.55, roughness: 0.6 });
+    const mLamp = new THREE.MeshBasicMaterial({ color: 0xffd38a, fog: false });
+    const mHalo = new THREE.MeshBasicMaterial({ color: 0xffb45a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const gArco = new THREE.TorusGeometry(R - 0.14, 0.13, 6, 18, Math.PI), gLamp = new THREE.SphereGeometry(0.13, 8, 6), gHalo = new THREE.SphereGeometry(0.42, 8, 6);
+    const arcos = Math.max(2, Math.round(L / 3.6));
+    for (let k = 0; k < arcos; k++) {                               // arcos de aço que seguram o teto, cada um com uma lâmpada
+      const z = -L / 2 + (k + 0.5) * L / arcos;
+      const arco = new THREE.Mesh(gArco, mArco); arco.position.z = z; g.add(arco);
+      const lamp = new THREE.Mesh(gLamp, mLamp); lamp.position.set(0, R - 0.42, z); g.add(lamp);
+      const halo = new THREE.Mesh(gHalo, mHalo); halo.position.copy(lamp.position); g.add(halo);
+      const fio = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.28, 4), mArco); fio.position.set(0, R - 0.2, z); g.add(fio);
+    }
+    mundo.objetos.add(g);
+  }
+  mundo.noTunel = (x, z) => {
+    for (const T of mundo.tuneis) { pontoNoSegmento(x, z, T, _q); if (_q.t > 0.03 && _q.t < 0.97 && Math.hypot(x - _q.x, z - _q.z) < T.r + 0.7) return true; }
+    return false;
+  };
 
   // ---------------- marcos de checkpoint (poste com luz)
   mundo.marcos = D.checkpoints.map(cp => {
