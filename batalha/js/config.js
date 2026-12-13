@@ -3,7 +3,7 @@
 // "implementada: false" = fase planejada, ainda em construção.
 // "referencia" = imagem de consulta em Jogos\cameraman-referencias (fora do jogo; ver docs/referencias-visuais.md).
 
-export const VERSAO = '0.14.0';
+export const VERSAO = '0.14.1';
 
 export const BASE = {
   energiaJogador: 100,
@@ -62,7 +62,7 @@ export function municaoDaFase(n) {
 export const TEMPORADA = 3;
 // Reinício geral: quando este número sobe, os jogadores guardados em cada aparelho são apagados e cada um escolhe o nome de novo
 // (o som e os ajustes ficam). Sobe junto com a limpeza da tabela do ranking no servidor.
-export const REINICIO = 2;
+export const REINICIO = 3;
 
 // Dificuldade: a cada fase as ondas de robôs ficam maiores, chegam de mais lados e ganham reforço.
 export function dificuldadeDaFase(n) {
@@ -113,7 +113,7 @@ export const FASES = [
       mata: { pinho: 0.3, tom: [1.06, 0.86, 0.62], capim: [1.0, 0.86, 0.6] },
       tomChao: 0xe6c79a,
     },
-    inimigos: { tipo: 'serra', energia: 42, velocidade: 6.4, dano: 12, maxSimultaneos: 5 },
+    inimigos: { tipo: 'serra', energia: 42, velocidade: 6.4, dano: 11, maxSimultaneos: 5 },
     chefeTipo: 'privada',
     chefeDados: { energia: 1200, dano: 20, velocidadeTiro: 20 },
     tempoAlvo: 600, estrelas: [5200, 7000],
@@ -132,7 +132,7 @@ export const FASES = [
       tomChao: 0xcbd9c4,
     },
     // voadores dos dois tipos, soldados-robô a pé e atiradores escondidos atrás das árvores grossas
-    inimigos: { tipo: 'misto', energia: 46, velocidade: 6.8, dano: 11, maxSimultaneos: 6 },
+    inimigos: { tipo: 'misto', energia: 46, velocidade: 6.8, dano: 12, maxSimultaneos: 6 },
     soldado: { energia: 60, velocidade: 3.4, dano: 8, velocidadeTiro: 16.5, tiros: 2 },
     atirador: { energia: 50, dano: 10, velocidadeTiro: 18.5, giro: 1.05, pausa: 2.8 },
     chefeTipo: 'caixaSom',
@@ -162,11 +162,11 @@ export const FASES = [
       },
     },
     // voadores dos dois tipos, soldados-robô a pé e atiradores atrás das árvores grossas (mais fortes que na fase 3)
-    inimigos: { tipo: 'misto', energia: 50, velocidade: 7.2, dano: 12, maxSimultaneos: 6 },
+    inimigos: { tipo: 'misto', energia: 50, velocidade: 7.2, dano: 13, maxSimultaneos: 6 },
     soldado: { energia: 66, velocidade: 3.6, dano: 9, velocidadeTiro: 17, tiros: 3 },
     atirador: { energia: 56, dano: 11, velocidadeTiro: 19, giro: 1.1, pausa: 2.5 },
     chefeTipo: 'cabeca',
-    chefeDados: { energia: 1900, dano: 15, velocidadeTiro: 20, velocidade: 8.5 },
+    chefeDados: { energia: 2000, dano: 16, velocidadeTiro: 20, velocidade: 8.5 },
     tempoAlvo: 860, estrelas: [8700, 11200],
   },
   {
