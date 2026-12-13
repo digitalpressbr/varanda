@@ -295,7 +295,7 @@ function montarFase(n) {
   chefe = {
     tipo: 'chefe', g: cg, pos: cg.position, max: fase.chefeDados.energia, energia: fase.chefeDados.energia,
     estado: 'aguardando', t: 0, ativo: false, fase2: false, investidas: 0, ang: 0, dir: new THREE.Vector3(), acertou: false,
-    flash: 0, estrelas, anelAviso, nome: fase.chefe,
+    flash: 0, estrelas, anelAviso, nome: fase.chefe, tirosBlindado: 0, estadoAnt: '',
     // onde o tiro acerta (altura a partir do chão do chefe e raio) e o meio do corpo, para o aliado mirar
     esf: duas ? [{ dy: 1.5, r: 0.95 }, { dy: 3.1, r: 1.0 }, { dy: 4.87, r: 1.0 }] : caixaSom ? [{ dy: 1.55, r: 1.3 }, { dy: 4.5, r: 1.65 }, { dy: 7.05, r: 1.35 }] : privada ? [{ dy: 1.7, r: 1.45 }, { dy: 3.85, r: 1.05 }] : [{ dy: 1.75, r: 0.85 }, { dy: 2.95, r: 0.9 }],
     meio: duas ? 3.0 : caixaSom ? 4.5 : privada ? 2.8 : 1.8, dest: new THREE.Vector3(), rajadas: 0, mao: 0, lancT: 0, rearmar: 0,
@@ -1015,6 +1015,7 @@ function destruirDrone(d, comPremio, fonte) {
   soltarFaiscas(d.pos, 8, d.chao ? 0xff9a4a : d.classe === 'serra' ? 0xffb050 : 0x3cff9a, 6);
   d.g.visible = false; cena.remove(d.g);
   if (!comPremio) return;
+  if (d.ajuda) { if (Math.random() < MUN.chanceDrop) criarDrop(d.pos.x, d.pos.z); return; }
   placar.robos++;
   // derrubar na mão vale mais; o aliado derrubar vale menos; soldado e atirador escondido valem mais que o voador
   const base = d.classe === 'atirador' ? PONTOS.atirador : d.classe === 'soldado' ? PONTOS.soldado : PONTOS.robo;
@@ -1031,7 +1032,17 @@ function criarDrop(x, z) {
 }
 function atualizarDrones(dt) {
   const ini = fase.inimigos;
-  const max = Math.min(ini.maxSimultaneos, qualidade.maxDrones);
+  const difAgora = dificuldadeDaFase(fase.numero), naLuta = chefe.ativo && chefe.estado !== 'derrotado';
+  // na luta com o chefe entram poucos de cada vez: os que sobraram do caminho e os ajudantes dele
+  const max = naLuta ? Math.max(2, difAgora.chefeAjuda + 1) : Math.min(ini.maxSimultaneos, qualidade.maxDrones);
+  if (naLuta && difAgora.chefeAjuda > 0 && chefe.estado !== 'entrada' && estado === 'jogando') {
+    chefe.ajudaT = (chefe.ajudaT ?? difAgora.chefeAjudaCada * 0.7) - dt;
+    if (chefe.ajudaT <= 0) {
+      chefe.ajudaT = difAgora.chefeAjudaCada * (chefe.fase2 ? 0.8 : 1);
+      const voando = drones.filter(d => d.ativo && !d.chao && !d.arv).length;
+      if (voando + fila.length < difAgora.chefeAjuda) fila.push({ rel: true, ang: Math.random() * 6.28, R: 22 + Math.random() * 5, t: 0, ajuda: true });
+    }
+  }
   // ondas disparadas pelo caminho
   for (const o of ondas) if (!o.feita && jog.pos.z < o.gatilhoZ) {
     o.feita = true;
@@ -1060,6 +1071,7 @@ function atualizarDrones(dt) {
     if (f.t > 0) { i++; continue; }
     fila.splice(i, 1);
     if (f.rel) criarInimigo(jog.pos.x + Math.sin(f.ang) * f.R, jog.pos.z + Math.cos(f.ang) * f.R, f.classe); else criarInimigo(f.x, f.z, f.classe);
+    if (f.ajuda) drones[drones.length - 1].ajuda = true;          // ajudante do chefe: não vale ponto (senão dava para ficar juntando pontos na luta)
     vivos++;
   }
   if (vivos === 0 && drones.length > 20) drones = [];
@@ -1074,6 +1086,12 @@ function atualizarDrones(dt) {
     const raioAtaque = jog.noTanque ? 3.4 : 2.3;
     const u = d.g.userData;
     if (d.chao) { atualizarSoldado(d, dt, alvo, dx, dz, dist); continue; }
+    if (dist > BASE.distanciaMaximaRobo && d.estado !== 'golpe' && d.estado !== 'rasante') {
+      const a = jog.yaw + Math.PI + (Math.random() - 0.5) * 3.2, R = 24 + Math.random() * 5;
+      d.pos.set(alvo.x + Math.sin(a) * R, 5 + Math.random() * 2, alvo.z + Math.cos(a) * R);
+      d.vel.set(0, 0, 0); d.estado = 'vindo'; d.espera = 0.6 + Math.random() * 0.8; d.t = 0;
+      continue;
+    }
     if (d.classe === 'serra') {
       // robô-serra: fica rodeando de longe, mira (o olho pisca) e passa voando reto pelo alvo
       const sr = d.estado === 'mirando' || d.estado === 'rasante';
@@ -1086,7 +1104,7 @@ function atualizarDrones(dt) {
         d.vel.z += ((ez / ed) * v - d.vel.z) * Math.min(1, dt * 2.5);
         d.vel.y += ((alvo.y + 1.5 - d.pos.y) * 1.5 - d.vel.y) * Math.min(1, dt * 3);
         u.olhoMat.color.set(0xff3030);
-        if (dist < R + 3.5 && d.espera <= 0) { d.estado = 'mirando'; d.t = 0.75; tocar.serra(dist); }
+        if (dist < R + 3.5 && d.espera <= 0) { d.estado = 'mirando'; d.t = 0.62; tocar.serra(dist); }
       } else if (d.estado === 'mirando') {
         d.vel.x *= Math.max(0, 1 - dt * 6); d.vel.z *= Math.max(0, 1 - dt * 6);
         d.vel.y += ((alvo.y - d.pos.y) * 4 - d.vel.y) * Math.min(1, dt * 5);             // desce até a altura do alvo
@@ -1094,7 +1112,7 @@ function atualizarDrones(dt) {
         if (d.t <= 0) { const sp = v * 2.9; d.estado = 'rasante'; d.t = (dist + 5) / sp; d.golpeFeito = false; d.vel.set(dx / dist * sp, 0, dz / dist * sp); }
       } else if (d.estado === 'rasante') {
         u.olhoMat.color.set(0xffffff);
-        if (!d.golpeFeito && dist < (jog.noTanque ? 2.9 : 1.55) && Math.abs(d.pos.y - alvo.y) < 1.5) {
+        if (!d.golpeFeito && dist < (jog.noTanque ? 2.9 : 1.8) && Math.abs(d.pos.y - alvo.y) < 1.5) {
           d.golpeFeito = true;
           if (jog.noTanque) danoTanque(ini.dano * 0.8); else danoJogador(ini.dano);
           soltarFaiscas(d.pos, 5, 0xffd27a, 4);
@@ -1102,7 +1120,7 @@ function atualizarDrones(dt) {
         if (d.t <= 0) { d.estado = 'recuando'; d.t = 0.9; d.vel.multiplyScalar(0.25); d.vel.y = 1.8; }
       } else if (d.estado === 'recuando') {
         u.olhoMat.color.set(0xff3030);
-        if (d.t <= 0) { d.estado = 'vindo'; d.espera = 1 + Math.random() * 0.9; }
+        if (d.t <= 0) { d.estado = 'vindo'; d.espera = 0.5 + Math.random() * 0.7; }
       }
     } else if (d.estado === 'vindo') {
       d.ang += dt * 0.6;
@@ -1113,10 +1131,11 @@ function atualizarDrones(dt) {
       d.vel.y += ((alvo.y + 0.3 - d.pos.y) * 1.5 - d.vel.y) * Math.min(1, dt * 3);
       u.braçoE.rotation.x = u.braçoD.rotation.x = 0;
       d.telaMat.color.set(0x3cff9a);
-      if (dist < raioAtaque + 0.3) { d.estado = 'preparando'; d.t = 0.55; tocar.lamina(dist); }
+      if (dist < raioAtaque + 0.3) { d.estado = 'preparando'; d.t = 0.5; tocar.lamina(dist); }
     } else if (d.estado === 'preparando') {
-      d.vel.multiplyScalar(Math.max(0, 1 - dt * 6));
-      u.braçoE.rotation.x = u.braçoD.rotation.x = -1.4 * (1 - d.t / 0.55);
+      const perto = dist < raioAtaque - 0.6 ? 0 : 0.85;
+      d.vel.x += ((dx / dist) * v * perto - d.vel.x) * Math.min(1, dt * 6); d.vel.z += ((dz / dist) * v * perto - d.vel.z) * Math.min(1, dt * 6); d.vel.y *= Math.max(0, 1 - dt * 6);
+      u.braçoE.rotation.x = u.braçoD.rotation.x = -1.4 * (1 - d.t / 0.5);
       d.telaMat.color.set(Math.sin(d.t * 40) > 0 ? 0xff4040 : 0xffa040);
       if (d.t <= 0) { d.estado = 'golpe'; d.t = 0.2; d.golpeFeito = false; d.vel.set(dx / dist * v * 2.4, 0, dz / dist * v * 2.4); }
     } else if (d.estado === 'golpe') {
@@ -1126,7 +1145,7 @@ function atualizarDrones(dt) {
         if (jog.noTanque) danoTanque(ini.dano * 0.8); else danoJogador(ini.dano);
         soltarFaiscas(d.pos, 4, 0x9fe8ff, 3);
       }
-      if (d.t <= 0) { d.estado = 'recuando'; d.t = 1.1; d.vel.set(-dx / dist * v, 1.2, -dz / dist * v); }
+      if (d.t <= 0) { d.estado = 'recuando'; d.t = 0.9; d.vel.set(-dx / dist * v, 1.2, -dz / dist * v); }
     } else if (d.estado === 'recuando') {
       d.vel.y -= dt * 1.5;
       u.braçoE.rotation.x = u.braçoD.rotation.x = 0;
@@ -1234,12 +1253,15 @@ function atualizarChefe(dt) {
     else if (fase.chefeTipo === 'privada') dica('Quando a lente dele piscar, ele vai lançar os desentupidores. Corra para o lado ou se esconda atrás de uma pedra!', 8, 'chefe');
     else dica('Quando a tela dele ficar VERMELHA, ele vai avançar. Corra para o lado! Depois ele fica tonto.', 7, 'chefe');
     tocar.aviso();
-    // drones restantes do caminho somem para a luta ficar justa
-    for (const d of drones) if (d.ativo) destruirDrone(d, false);
-    fila = [];
+    // os robôs que ficaram vivos no caminho vêm junto para a luta (passar correndo por eles não adianta)
   }
   const alvoX = jog.noTanque ? tanque.pos.x : jog.pos.x, alvoZ = jog.noTanque ? tanque.pos.z : jog.pos.z;
   const dx = alvoX - c.pos.x, dz = alvoZ - c.pos.z, dist = Math.hypot(dx, dz) || 0.001;
+  if (c.estado !== c.estadoAnt) {
+    const parou = c.estado === 'tonto' || c.estado === 'esfriando' || c.estado === 'cansada';
+    if (parou && jog.municao < 40 && !jog.noTanque) { const k = Math.min(0.5, 3 / dist); criarDrop(alvoX - dx * k, alvoZ - dz * k); criarDrop(alvoX - dx * k + 1.1, alvoZ - dz * k + 0.8); aviso('Caiu munição perto de você!', 1.6, true); }
+    c.estadoAnt = c.estado;
+  }
   c.t -= dt;
   if (fase.chefeTipo === 'privada') { logicaPrivada(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist); barraDoChefe(); return; }
   if (fase.chefeTipo === 'caixaSom') { logicaCaixaSom(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist); barraDoChefe(); return; }
@@ -1528,8 +1550,6 @@ function logicaPrivada(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist) {
       if (c.rajadas >= (rapido ? 3 : 2)) {
         c.rajadas = 0; c.estado = 'esfriando'; c.t = rapido ? 2.4 : 2.9;
         dica('Os jatos esquentaram e ele desceu. Atire agora!', 3.5, 'esfriando');
-        // rede de segurança: com pouca munição, cai um caixotinho do lado dele (ninguém fica preso sem bala no chefe)
-        if (jog.municao < 20 && !jog.noTanque) { criarDrop(c.pos.x + (jog.pos.x - c.pos.x) * 0.3, c.pos.z + (jog.pos.z - c.pos.z) * 0.3); aviso('Caiu munição!', 1.2, true); }
       } else { c.estado = 'voando'; c.t = rapido ? 0.9 : 1.4; destinoPrivada(c, A, alvoX, alvoZ); }
     }
   } else if (c.estado === 'esfriando') {
@@ -1559,7 +1579,14 @@ function logicaPrivada(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist) {
 function danoChefe(v, fonte) {
   const c = chefe;
   if (!c.ativo || c.estado === 'entrada' || c.estado === 'derrotado') return;
-  if (c.estado === 'tonto' || c.estado === 'esfriando' || c.estado === 'cansada') v *= 1.5;
+  const exposto = c.estado === 'tonto' || c.estado === 'esfriando' || c.estado === 'cansada';
+  if (exposto) v *= 1.5;
+  else {
+    // blindado: fora da hora certa o tiro vale pouco. Depois de alguns tiros assim, o jogo avisa (uma vez só).
+    // (a cabeça do TV Man, enquanto se solta ou volta, já tem a redução dela: as duas não se somam)
+    if (!(fase.chefeTipo === 'cabeca' && (c.estado === 'soltando' || c.estado === 'voltando'))) v *= BASE.blindagemChefe;
+    if (fonte !== 'aliado' && ++c.tirosBlindado === 25) dica('O chefe é blindado! Guarde as balas para a hora em que ele para: aí o tiro vale muito mais.', 6, 'blindado');
+  }
   if (fase.chefeTipo === 'cabeca') {
     if (c.estado === 'soltando' || c.estado === 'voltando') v *= 0.5;
     // voando, a cabeça desvia de um tiro de vez em quando (o tiro seguinte já acerta)
@@ -1571,7 +1598,7 @@ function danoChefe(v, fonte) {
     v = Math.min(v, Math.max(0, c.energia - piso));
     if (v <= 0) return;
   }
-  c.energia -= v; c.flash = 0.06;
+  c.energia -= v; c.flash = exposto ? 0.06 : 0.02;
   if (!c.fase2 && c.energia < c.max * 0.5) {
     c.fase2 = true;
     if (fase.chefeTipo === 'caixaSom') { c.estado = 'recuando'; c.t = 6; c.serie = 0; aviso('O braço dele está quebrando!', 2.2, true); }     // segunda etapa: o braço cai e vira um fio elétrico
@@ -1888,8 +1915,6 @@ function logicaCaixaSom(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist) {
       if (c.rajadas >= 2) {
         c.rajadas = 0; c.estado = 'esfriando'; c.t = e2 ? 2.7 : 3.1;
         dica('Os falantes esquentaram e ele parou. Atire agora!', 3.5, 'esfriando');
-        // rede de segurança: com pouca munição, cai um caixotinho perto dele (ninguém fica preso sem bala no chefe)
-        if (jog.municao < 20 && !jog.noTanque) { criarDrop(c.pos.x + (jog.pos.x - c.pos.x) * 0.4, c.pos.z + (jog.pos.z - c.pos.z) * 0.4); aviso('Caiu munição!', 1.2, true); }
       } else { c.estado = 'andando'; c.t = e2 ? 1.5 : 2.3; }
     }
   } else if (c.estado === 'esfriando') {
@@ -2009,7 +2034,12 @@ function perderVida() {
     agendar(2.8, () => { comecarFase(numFase); });
   } else {
     aviso(`Você perdeu uma vida!\n${jog.vidas === 1 ? 'Resta 1 vida' : 'Restam ' + jog.vidas + ' vidas'}`, 2);
-    agendar(1.9, () => { colocarNoCheckpoint(); estado = 'jogando'; aviso('Vamos de novo!', 1.2, true); salvarPartida(); });
+    agendar(1.9, () => {
+      colocarNoCheckpoint(); estado = 'jogando';
+      const recupera = jog.chefeCp && chefe.ativo && chefe.estado !== 'derrotado' && chefe.energia < chefe.max;
+      if (recupera) { chefe.energia = Math.min(chefe.max, chefe.energia + chefe.max * BASE.chefeRecupera); chefe.ajudaT = undefined; barraDoChefe(); }
+      aviso(recupera ? 'O chefe recuperou energia!' : 'Vamos de novo!', recupera ? 1.8 : 1.2, true); salvarPartida();
+    });
   }
 }
 
@@ -2460,6 +2490,7 @@ instalar.iniciar({ movel, podeRecarregar: () => estado === 'menu' || estado === 
 
 // ganchos para teste automático (não interferem no jogo)
 window.__cm = {
+  get drops() { return drops.map(d => ({ x: d.g.position.x, z: d.g.position.z })); },
   get estado() { return estado; }, jog, entrada,
   get tanque() { return tanque; }, get aliado() { return aliado; }, get chefe() { return chefe; }, get clima() { return clima; }, irParaMenu,
   get drones() { return drones; }, get mundo() { return mundo; }, get dados() { return dados; },

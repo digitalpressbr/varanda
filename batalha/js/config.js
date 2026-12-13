@@ -3,7 +3,7 @@
 // "implementada: false" = fase planejada, ainda em construção.
 // "referencia" = imagem de consulta em Jogos\cameraman-referencias (fora do jogo; ver docs/referencias-visuais.md).
 
-export const VERSAO = '0.13.0';
+export const VERSAO = '0.14.0';
 
 export const BASE = {
   energiaJogador: 100,
@@ -29,13 +29,17 @@ export const BASE = {
   intervaloAliado: 1.5,
   aliadoChefeMinimo: 0.3,        // o aliado não leva o chefe abaixo de 30%: o fim é do jogador
   protecaoAoReaparecer: 3,       // segundos sem levar dano depois de reaparecer
+  blindagemChefe: 0.6,           // fora da hora certa (tonto, esfriando, cansado) o tiro no chefe vale só 60%
+  chefeRecupera: 0.1,            // quanto da energia total o chefe recupera cada vez que o jogador perde uma vida na arena
+  distanciaMaximaRobo: 42,       // robô voador que ficou para trás reaparece perto do jogador: correr não livra ninguém deles
 };
 
 // Regra de reaparecer (igual em todas as fases):
 // - energia do jogador volta cheia;
 // - munição: fica a que tinha, com um mínimo garantido que diminui a cada fase (ver municaoDaFase); caixa já pega não volta;
 // - tanque: volta consertado ao lado do checkpoint (desativado ou não);
-// - chefe: mantém a energia que tinha (o dano feito fica);
+// - chefe: o dano feito fica, mas a cada vida perdida na arena ele recupera um pouco (BASE.chefeRecupera da energia total);
+// - robôs pequenos: os que estavam atrás do jogador somem; os da luta com o chefe voltam aos poucos;
 // - perdeu as quatro vidas: a fase atual recomeça do zero, com quatro vidas.
 
 // Munição: fica mais escassa a cada fase (menos tiros no começo, caixas menores, robôs deixam cair menos).
@@ -48,14 +52,14 @@ export function municaoDaFase(n) {
     balas: [6, 6, 5, 5, 5, 4, 4, 4, 4, 4][k],                        // balas de canhão no começo
     caixaCanhao: [3, 3, 3, 3, 2, 2, 2, 2, 2, 2][k],                  // balas em cada caixa laranja
     minimoBalas: [4, 3, 3, 3, 3, 2, 2, 2, 2, 2][k],
-    chanceDrop: [0.55, 0.48, 0.44, 0.4, 0.37, 0.34, 0.31, 0.28, 0.26, 0.24][k],   // chance do robô derrubado deixar um caixotinho
-    drop: [15, 13, 12, 12, 11, 10, 10, 9, 9, 8][k],
+    chanceDrop: [0.6, 0.55, 0.52, 0.5, 0.46, 0.43, 0.4, 0.37, 0.35, 0.33][k],   // chance do robô derrubado deixar um caixotinho
+    drop: [15, 14, 13, 13, 12, 11, 11, 10, 10, 9][k],
   };
 }
 
 // Pontuação: robôs derrubados, chefe, vidas que sobraram, pontaria e tempo (quanto mais rápido, mais pontos).
 // Temporada do ranking online: sobe quando a dificuldade muda (zera o ranking e os recordes guardados nos aparelhos).
-export const TEMPORADA = 2;
+export const TEMPORADA = 3;
 // Reinício geral: quando este número sobe, os jogadores guardados em cada aparelho são apagados e cada um escolhe o nome de novo
 // (o som e os ajustes ficam). Sobe junto com a limpeza da tabela do ranking no servidor.
 export const REINICIO = 2;
@@ -64,9 +68,11 @@ export const REINICIO = 2;
 export function dificuldadeDaFase(n) {
   const k = Math.max(0, Math.min(9, n - 1));
   return {
-    extra: [0, 1, 1, 2, 2, 3, 3, 4, 4, 5][k],          // robôs a mais em cada onda
-    lados: [1, 3, 3, 4, 4, 4, 4, 4, 4, 4][k],          // de quantos lados a onda chega: frente, direita, esquerda, costas
-    reforco: [0, 0, 1, 1, 2, 2, 2, 3, 3, 3][k],        // robôs que chegam alguns segundos depois, por trás
+    extra: [1, 2, 2, 3, 3, 4, 4, 5, 5, 6][k],          // robôs a mais em cada onda
+    lados: [3, 3, 4, 4, 4, 4, 4, 4, 4, 4][k],          // de quantos lados a onda chega: frente, direita, esquerda, costas
+    reforco: [1, 1, 1, 2, 2, 3, 3, 3, 4, 4][k],        // robôs que chegam alguns segundos depois, por trás
+    chefeAjuda: [0, 1, 1, 2, 2, 2, 2, 3, 0, 3][k],     // robôs voadores que ajudam o chefe ao mesmo tempo (na fase 9 o próprio chefe chama os dele)
+    chefeAjudaCada: [0, 13, 12, 12, 10, 9, 8, 8, 0, 7][k],   // de quantos em quantos segundos chega um ajudante
   };
 }
 export const PONTOS = {
@@ -88,10 +94,10 @@ export const FASES = [
     resumo: 'Voa baixo, se aproxima e ataca com duas lâminas.',
     lugar: 'Estrada da clareira',
     cenario: { ceu: 0x8fc4ee, nevoa: 0xa9c9a0, chao: 0x5d7a3a, caminho: 0x967854, ceuFoto: { horizonte: 0xc7cad4 } },
-    inimigos: { energia: 30, velocidade: 4.2, dano: 8, maxSimultaneos: 4 },
+    inimigos: { energia: 40, velocidade: 6.3, dano: 8, maxSimultaneos: 5 },
     chefeTipo: 'tvRoxo',
-    chefeDados: { energia: 420, dano: 15, velocidadeInvestida: 17 },
-    tempoAlvo: 420, estrelas: [3500, 5000],
+    chefeDados: { energia: 800, dano: 20, velocidadeInvestida: 19 },
+    tempoAlvo: 480, estrelas: [4300, 5900],
     tutorial: true,
   },
   {
@@ -107,10 +113,10 @@ export const FASES = [
       mata: { pinho: 0.3, tom: [1.06, 0.86, 0.62], capim: [1.0, 0.86, 0.6] },
       tomChao: 0xe6c79a,
     },
-    inimigos: { tipo: 'serra', energia: 32, velocidade: 5.5, dano: 10, maxSimultaneos: 5 },
+    inimigos: { tipo: 'serra', energia: 42, velocidade: 6.4, dano: 12, maxSimultaneos: 5 },
     chefeTipo: 'privada',
-    chefeDados: { energia: 760, dano: 16, velocidadeTiro: 17 },
-    tempoAlvo: 520, estrelas: [4200, 5900],
+    chefeDados: { energia: 1200, dano: 20, velocidadeTiro: 20 },
+    tempoAlvo: 600, estrelas: [5200, 7000],
   },
   {
     numero: 3, referencia: 'fase-03-caixa-de-som-gigante.png', implementada: true,
@@ -126,12 +132,12 @@ export const FASES = [
       tomChao: 0xcbd9c4,
     },
     // voadores dos dois tipos, soldados-robô a pé e atiradores escondidos atrás das árvores grossas
-    inimigos: { tipo: 'misto', energia: 36, velocidade: 5.6, dano: 11, maxSimultaneos: 5 },
-    soldado: { energia: 48, velocidade: 3.1, dano: 7, velocidadeTiro: 15, tiros: 2 },
-    atirador: { energia: 42, dano: 9, velocidadeTiro: 17, giro: 1.05, pausa: 3.2 },
+    inimigos: { tipo: 'misto', energia: 46, velocidade: 6.8, dano: 11, maxSimultaneos: 6 },
+    soldado: { energia: 60, velocidade: 3.4, dano: 8, velocidadeTiro: 16.5, tiros: 2 },
+    atirador: { energia: 50, dano: 10, velocidadeTiro: 18.5, giro: 1.05, pausa: 2.8 },
     chefeTipo: 'caixaSom',
-    chefeDados: { energia: 1400, dano: 17, velocidadeOnda: 8, choque: 8 },
-    tempoAlvo: 660, estrelas: [5600, 7800],
+    chefeDados: { energia: 1800, dano: 20, velocidadeOnda: 9, choque: 12 },
+    tempoAlvo: 780, estrelas: [6900, 9200],
   },
   {
     numero: 4, referencia: null, implementada: true,
@@ -156,12 +162,12 @@ export const FASES = [
       },
     },
     // voadores dos dois tipos, soldados-robô a pé e atiradores atrás das árvores grossas (mais fortes que na fase 3)
-    inimigos: { tipo: 'misto', energia: 38, velocidade: 5.8, dano: 11, maxSimultaneos: 6 },
-    soldado: { energia: 52, velocidade: 3.3, dano: 8, velocidadeTiro: 15.5, tiros: 2 },
-    atirador: { energia: 46, dano: 10, velocidadeTiro: 17.5, giro: 1.1, pausa: 3.0 },
+    inimigos: { tipo: 'misto', energia: 50, velocidade: 7.2, dano: 12, maxSimultaneos: 6 },
+    soldado: { energia: 66, velocidade: 3.6, dano: 9, velocidadeTiro: 17, tiros: 3 },
+    atirador: { energia: 56, dano: 11, velocidadeTiro: 19, giro: 1.1, pausa: 2.5 },
     chefeTipo: 'cabeca',
-    chefeDados: { energia: 1900, dano: 12, velocidadeTiro: 17, velocidade: 7.5 },
-    tempoAlvo: 720, estrelas: [7300, 9600],
+    chefeDados: { energia: 1900, dano: 15, velocidadeTiro: 20, velocidade: 8.5 },
+    tempoAlvo: 860, estrelas: [8700, 11200],
   },
   {
     numero: 5, referencia: 'fase-05-tv-man-espadachim.webp', implementada: false,
@@ -182,42 +188,42 @@ export const FASES = [
         etapas: [{ p: 0, chuva: 0.7, escuro: 0.6, raios: 0 }, { p: 0.5, chuva: 1, escuro: 0.9, raios: 0 }, { p: 1, chuva: 0.5, escuro: 0.5, raios: 0 }],
       },
     },
-    inimigos: { energia: 40, velocidade: 6.0, dano: 12, maxSimultaneos: 6 },
+    inimigos: { energia: 54, velocidade: 7.3, dano: 16, maxSimultaneos: 6 },
   },
   {
     numero: 6, referencia: 'fase-06-gigante-das-lanternas.png', implementada: false,
     chefe: 'Gigante das Lanternas',
     resumo: 'Robô grande com lanternas e quatro televisores. Solta uma luz que atrapalha a visão e depois dá um soco.',
     cenario: { ceu: 0x6f7f9c, nevoa: 0x6f7d78, chao: 0x44582b, caminho: 0x6e5640 },
-    inimigos: { energia: 42, velocidade: 6.1, dano: 12, maxSimultaneos: 6 },
+    inimigos: { energia: 56, velocidade: 7.4, dano: 16, maxSimultaneos: 6 },
   },
   {
     numero: 7, referencia: null, implementada: false,
     chefe: 'TV Man Transformador',
     resumo: 'Parece uma caixa de som e ataca de perto com duas espadas laser.',
     cenario: { ceu: 0x8fa7bd, nevoa: 0x8ea486, chao: 0x4d652f, caminho: 0x795e43 },
-    inimigos: { energia: 44, velocidade: 6.3, dano: 13, maxSimultaneos: 7 },
+    inimigos: { energia: 58, velocidade: 7.5, dano: 17, maxSimultaneos: 7 },
   },
   {
     numero: 8, referencia: null, implementada: false,
     chefe: 'Titã Cameraman',
     resumo: 'Cameraman gigante que voa e ataca com lança-chamas, golpes de braço e tiros.',
     cenario: { ceu: 0xd4a27a, nevoa: 0xb59a7c, chao: 0x56622d, caminho: 0x83654a },
-    inimigos: { energia: 46, velocidade: 6.4, dano: 13, maxSimultaneos: 7 },
+    inimigos: { energia: 60, velocidade: 7.6, dano: 17, maxSimultaneos: 7 },
   },
   {
     numero: 9, referencia: null, implementada: false,
     chefe: 'TV Man Comandante',
     resumo: 'Chama robôs voadores que atiram. Vencer o comandante desliga todos eles.',
     cenario: { ceu: 0x7d8fb0, nevoa: 0x7f9180, chao: 0x48602c, caminho: 0x735a41 },
-    inimigos: { energia: 48, velocidade: 6.6, dano: 14, maxSimultaneos: 7 },
+    inimigos: { energia: 62, velocidade: 7.7, dano: 18, maxSimultaneos: 7 },
   },
   {
     numero: 10, referencia: 'fase-10-tita-speakerman.png', implementada: false,
     chefe: 'Titã Speakerman',
     resumo: 'Chefe final preto e vermelho, com caixas de som e uma guitarra-machado que divide o campo com uma barreira.',
     cenario: { ceu: 0x5b4a5e, nevoa: 0x6b5a5a, chao: 0x403f28, caminho: 0x5e4a3a },
-    inimigos: { energia: 52, velocidade: 6.8, dano: 15, maxSimultaneos: 8 },
+    inimigos: { energia: 66, velocidade: 7.8, dano: 19, maxSimultaneos: 8 },
     mensagemFinal: 'Parabéns, Theo! Você salvou a floresta!',
   },
 ];
