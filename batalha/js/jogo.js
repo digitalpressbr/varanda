@@ -1136,8 +1136,9 @@ function destruirDrone(d, comPremio, fonte) {
   const base = d.bicho ? PONTOS[d.classe] : d.classe === 'atirador' ? PONTOS.atirador : d.classe === 'escudeiro' ? PONTOS.escudeiro : d.classe === 'soldado' ? PONTOS.soldado : PONTOS.robo;
   const pts = fonte === 'golpe' ? base + (PONTOS.roboGolpe - PONTOS.robo) : fonte === 'aliado' ? PONTOS.roboAliado : base;
   somarPontos(pts); aviso('+' + pts, 0.7, true);
-  if (d.classe === 'urso') { criarDrop(d.pos.x - 0.9, d.pos.z); criarDrop(d.pos.x + 0.9, d.pos.z); }      // o urso gasta muita bala: sempre devolve dois caixotinhos
-  else if (Math.random() < (d.bicho ? 1 : MUN.chanceDrop)) criarDrop(d.pos.x, d.pos.z);
+  if (d.classe === 'urso') { criarDrop(d.pos.x - 0.9, d.pos.z); criarDrop(d.pos.x + 0.9, d.pos.z); criarDrop(d.pos.x, d.pos.z + 0.9); criarDrop(d.pos.x, d.pos.z - 0.9); }      // o urso gasta muita bala: sempre devolve quatro caixotinhos
+  else if (d.classe === 'lobo') { criarDrop(d.pos.x - 0.5, d.pos.z); criarDrop(d.pos.x + 0.5, d.pos.z); }      // o lobo devolve dois
+  else if (Math.random() < MUN.chanceDrop) criarDrop(d.pos.x, d.pos.z);
 }
 function criarDrop(x, z) {
   const p = { x, z }; mundo.limitar(p, 0.5);
@@ -1933,14 +1934,14 @@ function criarSoldadoInimigo(x, z, classe, arv) {
 function criarBicho(x, z, classe) {
   const ini = fase.inimigos, lobo = classe === 'lobo';
   const cfg = fase[classe] || (lobo
-    ? { energia: Math.round(ini.energia * 0.6), velocidade: ini.velocidade * 1.2, dano: Math.round(ini.dano * 1.1) }
-    : { energia: Math.round(ini.energia * 3.5), velocidade: 3.2, dano: Math.round(ini.dano * 1.8) });
+    ? { energia: Math.round(ini.energia * 3.2), velocidade: ini.velocidade * 1.55, dano: Math.round(ini.dano * 1.1) }      // aguenta vários tiros e corre quase o dobro do jogador
+    : { energia: Math.round(ini.energia * 15), velocidade: 4.4, dano: Math.round(ini.dano * 1.8) });
   const neve = !!fase.cenario.neve, g = lobo ? criarLoboRobo(neve) : criarUrsoRobo(neve);
   _pt.x = x; _pt.z = z; mundo.limitar(_pt, lobo ? 0.6 : 1.1);
   const d = {
     tipo: 'drone', classe, chao: true, bicho: true, raio: lobo ? 0.62 : 1.0, g, pos: new THREE.Vector3(_pt.x, lobo ? 0.92 : 1.08, _pt.z), energia: cfg.energia, cfg,
     estado: 'vindo', t: 0, tTotal: 1, vel: new THREE.Vector3(), flash: 0, ativo: true, bob: 0, espera: 0.3 + Math.random() * 0.7, yaw: 0, passo: Math.random() * 6,
-    lado: Math.random() < 0.5 ? -1 : 1, zig: Math.random() * 6, golpeFeito: false, dirx: 0, dirz: -1, alto: 0, erguido: 0, base: lobo ? 0.92 : 1.08,
+    lado: Math.random() < 0.5 ? -1 : 1, zig: Math.random() * 6, esq: 0, esqEspera: 0, eAnt: cfg.energia, golpeFeito: false, dirx: 0, dirz: -1, alto: 0, erguido: 0, base: lobo ? 0.92 : 1.08,
     esf: lobo ? [{ dy: 0, r: 0.55 }, { dy: 0.36, r: 0.34 }] : [{ dy: 0, r: 0.82 }, { dy: 0.42, r: 0.5 }, { dy: -0.55, r: 0.45 }],
   };
   g.position.set(d.pos.x, 0, d.pos.z);
@@ -1967,11 +1968,19 @@ function atualizarBicho(d, dt, alvo, dx, dz, dist) {
     mover(d.vel.x, d.vel.z, 1); d.vel.multiplyScalar(Math.max(0, 1 - dt * 5)); andou = 0;
   }
   if (lobo) {
-    if (d.estado === 'vindo') {
-      d.espera -= dt; d.zig += dt * 2.4;
+    // levou tiro enquanto corre: salta de lado (esquiva), no máximo uma vez a cada 1,1 s
+    d.esqEspera -= dt;
+    if (d.energia < d.eAnt - 0.5 && d.estado === 'vindo' && d.esqEspera <= 0) { d.esq = 0.3; d.esqEspera = 0.8; d.lado = Math.random() < 0.5 ? -1 : 1; }
+    d.eAnt = d.energia;
+    if (d.estado === 'vindo' && d.esq > 0) {
+      d.esq -= dt; d.espera -= dt; alto = Math.sin(Math.PI * Math.max(0, d.esq) / 0.3) * 0.35; olhar = false;
+      const fx = -dz / dist * d.lado + dx / dist * 0.25, fz = dx / dist * d.lado + dz / dist * 0.25, fl = Math.hypot(fx, fz);
+      if (!empurrado) mover(fx / fl, fz / fl, 13); d.dirx = fx / fl; d.dirz = fz / fl;
+    } else if (d.estado === 'vindo') {
+      d.espera -= dt; d.zig += dt * 3.3;
       let fx, fz;
       if (dist < 5.2) { fx = -dx / dist * 0.55 - dz / dist * d.lado; fz = -dz / dist * 0.55 + dx / dist * d.lado; }       // perto demais para o bote: roda em volta e abre distância
-      else { const lat = Math.sin(d.zig) * 0.38 * Math.min(1, dist / 9); fx = dx / dist - dz / dist * lat; fz = dz / dist + dx / dist * lat; }
+      else { const lat = Math.sin(d.zig) * 0.8 * Math.min(1, dist / 9); fx = dx / dist - dz / dist * lat; fz = dz / dist + dx / dist * lat; }
       const fl = Math.hypot(fx, fz);
       if (!empurrado) mover(fx / fl, fz / fl, cfg.velocidade * (dist < 5.2 ? 0.8 : 1));
       if (dist < 5.2) { olhar = false; d.dirx = fx / fl; d.dirz = fz / fl; }
@@ -1980,15 +1989,15 @@ function atualizarBicho(d, dt, alvo, dx, dz, dist) {
     } else if (d.estado === 'armando') {
       agachar = 1; piscar = true;
       if (d.t <= 0) {
-        d.estado = 'bote'; d.dirx = dx / dist; d.dirz = dz / dist; d.t = d.tTotal = Math.min(0.95, (dist + 2.2) / 11.5); d.golpeFeito = false;
+        d.estado = 'bote'; d.dirx = dx / dist; d.dirz = dz / dist; d.t = d.tTotal = Math.min(0.9, (dist + 2.2) / 13); d.golpeFeito = false;
       }
     } else if (d.estado === 'bote') {
-      olhar = false; mover(d.dirx, d.dirz, 11.5);
+      olhar = false; mover(d.dirx, d.dirz, 13);
       const k = 1 - d.t / d.tTotal; alto = Math.sin(Math.PI * Math.min(1, k)) * 0.85; erguer = 0.5 - k;
       if (!d.golpeFeito && dist < alcance) { d.golpeFeito = true; ferir(1); }
       if (d.t <= 0) { d.estado = 'recuando'; d.t = 0.8 + Math.random() * 0.4; d.lado = Math.random() < 0.5 ? -1 : 1; d.vel.set(0, 0, 0); }
     } else if (d.estado === 'recuando') {               // depois do bote (ou do golpe do jogador): foge de lado e volta
-      if (!empurrado) { const fx = -dx / dist * 0.55 - dz / dist * d.lado * 0.85, fz = -dz / dist * 0.55 + dx / dist * d.lado * 0.85, fl = Math.hypot(fx, fz); if (dist < 8) mover(fx / fl, fz / fl, cfg.velocidade * 0.7); olhar = dist >= 10; d.dirx = fx / fl; d.dirz = fz / fl; }
+      if (!empurrado) { const fx = -dx / dist * 0.55 - dz / dist * d.lado * 0.85, fz = -dz / dist * 0.55 + dx / dist * d.lado * 0.85, fl = Math.hypot(fx, fz); if (dist < 8) mover(fx / fl, fz / fl, cfg.velocidade * 0.8); olhar = dist >= 10; d.dirx = fx / fl; d.dirz = fz / fl; }
       if (d.t <= 0) { d.estado = 'vindo'; d.espera = 0.9 + Math.random() * 0.8; }
     }
   } else {
@@ -2005,10 +2014,10 @@ function atualizarBicho(d, dt, alvo, dx, dz, dist) {
       // vira só um pouco durante a corrida: quem sai de lado escapa
       const quer = Math.atan2(dx, dz), tem = Math.atan2(d.dirx, d.dirz), novo = tem + THREE.MathUtils.clamp(volta(quer - tem), -0.2 * dt, 0.2 * dt);
       d.dirx = Math.sin(novo); d.dirz = Math.cos(novo);
-      mover(d.dirx, d.dirz, 11.5);
+      mover(d.dirx, d.dirz, 13);
       if (andou < 3) d.travou += dt; else d.travou = 0;
       if (!d.golpeFeito && dist < alcance) { d.golpeFeito = true; ferir(1); jog.tremor = Math.max(jog.tremor, 0.3); }
-      if (d.t <= 0 || d.travou > 0.25 || (d.golpeFeito && d.t < 1.2)) { d.estado = 'cansado'; d.t = 2.5; }
+      if (d.t <= 0 || d.travou > 0.25 || (d.golpeFeito && d.t < 1.2)) { d.estado = 'cansado'; d.t = 1.9; }
     } else if (d.estado === 'cansado') {
       agachar = 1; andou = 0;
       if (d.t <= 0) { d.estado = 'vindo'; d.espera = 0.7 + Math.random() * 0.6; }
