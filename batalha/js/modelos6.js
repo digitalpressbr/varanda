@@ -136,9 +136,12 @@ const esf = (r, s = 10) => new THREE.SphereGeometry(r, s, Math.max(6, s * 0.75 |
 const cone = (r, h, s = 6) => new THREE.ConeGeometry(r, h, s);
 
 // ---------------- LOBO (lobo-cinzento): dorso cinza-escuro, lados cinza-pardos, barriga e focinho creme
-function geosLobo() {
-  if (cache.lobo) return cache.lobo;
-  const D = 0x2f2e2c, L = 0x8e8370, B = 0xd2c8b4, D2 = 0x4d4a45, CR = 0xe2d9c6, PR = 0x17171a, PATA = 0xbcab8a;
+function geosLobo(neve) {
+  const chave = neve ? 'loboNeve' : 'lobo';
+  if (cache[chave]) return cache[chave];
+  // lobo-cinzento na mata; lobo-ártico (branco, dorso cinza-claro) na neve
+  const [D, L, B, D2, CR, PATA] = neve ? [0xb4b1a8, 0xe6e2d8, 0xf6f3ec, 0xcdc9c0, 0xf8f5ee, 0xeeeade] : [0x2f2e2c, 0x8e8370, 0xd2c8b4, 0x4d4a45, 0xe2d9c6, 0xbcab8a];
+  const PR = 0x17171a, ORE = neve ? 0x9c9890 : D;
   const Q = [0, 0.78, 0.5];
   const tronco = pele([
     { p: [0, 0.8, 0.67], rx: 0.02, c: D },
@@ -167,8 +170,8 @@ function geosLobo() {
     { p: [0, 0.38, 1.0], rx: 0.01, c: PR },
   ], { seg: 10, ref: [1, 0, 0], semente: 5 });
   const orelha = (lado) => pele([
-    { p: [lado * 0.085, 1.12, -0.865], rx: 0.062, ryT: 0.022, ryB: 0.03, cT: 0xb9a79a, cL: D, cB: D },
-    { p: [lado * 0.098, 1.19, -0.858], rx: 0.048, ryT: 0.014, ryB: 0.024, cT: 0xb9a79a, cL: D, cB: D },
+    { p: [lado * 0.085, 1.12, -0.865], rx: 0.062, ryT: 0.022, ryB: 0.03, cT: 0xb9a79a, cL: ORE, cB: ORE },
+    { p: [lado * 0.098, 1.19, -0.858], rx: 0.048, ryT: 0.014, ryB: 0.024, cT: 0xb9a79a, cL: ORE, cB: ORE },
     { p: [lado * 0.108, 1.262, -0.85], rx: 0.008, c: PR },
   ], { seg: 8, ref: [0, 0, -1], semente: 9 });
   const queixo = pele([
@@ -210,7 +213,7 @@ function geosLobo() {
     { p: [0, -0.36, 0.09], rx: 0.032, ry: 0.035, c: PATA }, { p: [0, -0.418, 0.045], rx: 0.05, ryT: 0.066, ryB: 0.038, c: CR }, { p: [0, -0.442, 0.035], rx: 0.048, ryT: 0.066, ryB: 0.034, cT: CR, cL: CR, cB: PR }, { p: [0, -0.45, 0.035], rx: 0.014, c: PR },
   ], { seg: 10, ref, semente: 19 });
   const parte = (peleG, extra, alt) => ({ pele: unir([peleG, ...extra]), pelo: pelagem([peleG], alt) });
-  return cache.lobo = {
+  return cache[chave] = {
     quadril: Q, corpo, pelo, luz, corLuz: 0xff2414, escala: 1.15,
     pernas: [
       { x: -0.14, y: 0.78, z: -0.44, frente: true, joelho: [0, -0.36, 0.03], cima: parte(fCima, [], 0.024), baixo: parte(fBaixoP, garras(-0.126, -0.41), 0.014) },
@@ -223,9 +226,12 @@ function geosLobo() {
 
 // ---------------- URSO (urso-pardo): corpo marrom, corcova nos ombros com as pontas do pelo mais claras, pernas
 // mais escuras, focinho claro, patas largas de sola com garras compridas
-function geosUrso() {
-  if (cache.urso) return cache.urso;
-  const D = 0x6a4527, L = 0x7d532d, B = 0x4c321d, GR = 0xab7f45, PE = 0x553820, FO = 0xc29e68, PR = 0x141110, GA = 0xd8ccb2;
+function geosUrso(neve) {
+  const chave = neve ? 'ursoNeve' : 'urso';
+  if (cache[chave]) return cache[chave];
+  // urso-pardo na mata; urso-polar (branco-creme, sem corcova, garras escuras) na neve
+  const [D, L, B, GR, PE, FO, GA] = neve ? [0xe9e3d0, 0xf2eddd, 0xd6cdb6, 0xf6f2e6, 0xe0d8c2, 0xe8e1cd, 0x2a2622] : [0x6a4527, 0x7d532d, 0x4c321d, 0xab7f45, 0x553820, 0xc29e68, 0xd8ccb2];
+  const PR = 0x141110, CORC = neve ? 0.84 : 1;
   const Q = [0, 0.96, 0.6];
   const tronco = pele([
     { p: [0, 0.98, 1.0], rx: 0.03, c: D },
@@ -233,8 +239,8 @@ function geosUrso() {
     { p: [0, 1.03, 0.68], rx: 0.41, ryT: 0.39, ryB: 0.42, cT: D, cL: L, cB: B },               // garupa
     { p: [0, 1.03, 0.36], rx: 0.44, ryT: 0.39, ryB: 0.43, cT: D, cL: L, cB: B },
     { p: [0, 1.02, 0.02], rx: 0.45, ryT: 0.4, ryB: 0.44, cT: D, cL: L, cB: B },                // barriga
-    { p: [0, 1.04, -0.32], rx: 0.44, ryT: 0.45, ryB: 0.44, cT: GR, cL: L, cB: B },
-    { p: [0, 1.08, -0.6], rx: 0.41, ryT: 0.52, ryB: 0.45, cT: GR, cL: L, cB: B },              // corcova dos ombros
+    { p: [0, 1.04, -0.32], rx: 0.44, ryT: 0.45 * (neve ? 0.93 : 1), ryB: 0.44, cT: GR, cL: L, cB: B },
+    { p: [0, 1.08, -0.6], rx: 0.41, ryT: 0.52 * CORC, ryB: 0.45, cT: GR, cL: L, cB: B },       // corcova dos ombros (o polar quase não tem)
     { p: [0, 1.08, -0.86], rx: 0.33, ryT: 0.38, ryB: 0.36, cT: GR, cL: L, cB: B },
     { p: [0, 1.04, -1.06], rx: 0.275, ryT: 0.28, ryB: 0.28, cT: D, cL: L, cB: B },             // pescoço
     { p: [0, 1.03, -1.2], rx: 0.255, ryT: 0.24, ryB: 0.23, cT: D, cL: L, cB: L },
@@ -290,7 +296,7 @@ function geosUrso() {
     { p: [0, -0.42, 0.05], rx: 0.105, ryT: 0.12, ryB: 0.1, c: PE }, { p: [0, -0.465, -0.01], rx: 0.13, ryT: 0.21, ryB: 0.12, c: PE }, { p: [0, -0.492, -0.02], rx: 0.125, ryT: 0.21, ryB: 0.11, cT: PE, cL: PE, cB: PR }, { p: [0, -0.5, -0.02], rx: 0.03, c: PR },
   ], { seg: 12, ref, semente: 37 });
   const parte = (peleG, extra, alt) => ({ pele: unir([peleG, ...extra]), pelo: pelagem([peleG], alt, 1.12) });
-  return cache.urso = {
+  return cache[chave] = {
     quadril: Q, corpo, pelo, luz, corLuz: 0xff2a10, escala: 1,
     pernas: [
       { x: -0.27, y: 0.96, z: -0.58, frente: true, joelho: [0, -0.5, 0.03], cima: parte(fCima, [], 0.045), baixo: parte(fBaixo, garras(-0.27, -0.44), 0.03) },
@@ -323,5 +329,5 @@ function montar(G) {
   g.userData = { fig: f, corpo, pernas, luzMat, corLuz: G.corLuz };
   return g;
 }
-export function criarLoboRobo() { return montar(geosLobo()); }
-export function criarUrsoRobo() { return montar(geosUrso()); }
+export function criarLoboRobo(neve) { return montar(geosLobo(neve)); }
+export function criarUrsoRobo(neve) { return montar(geosUrso(neve)); }

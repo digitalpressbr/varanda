@@ -3,7 +3,7 @@
 // "implementada: false" = fase planejada, ainda em construção.
 // "referencia" = imagem de consulta em Jogos\cameraman-referencias (fora do jogo; ver docs/referencias-visuais.md).
 
-export const VERSAO = '0.18.1';
+export const VERSAO = '0.19.0';
 
 export const BASE = {
   energiaJogador: 100,
@@ -59,7 +59,7 @@ export function municaoDaFase(n) {
 
 // Pontuação: robôs derrubados, chefe, vidas que sobraram, pontaria e tempo (quanto mais rápido, mais pontos).
 // Temporada do ranking online: sobe quando a dificuldade muda (zera o ranking e os recordes guardados nos aparelhos).
-export const TEMPORADA = 4;
+export const TEMPORADA = 5;
 // Reinício geral: quando este número sobe, os jogadores guardados em cada aparelho são apagados e cada um escolhe o nome de novo
 // (o som e os ajustes ficam). Sobe junto com a limpeza da tabela do ranking no servidor.
 export const REINICIO = 3;

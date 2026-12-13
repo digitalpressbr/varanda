@@ -258,11 +258,11 @@ export const DESENHO_FASE5 = {
   // em cada onda: "n" voadores, "soldados" a pé, "escudos" (robôs de escudo) e os atiradores (número da árvore grossa)
   ondas: [
     { gatilhoZ: -14, n: 1, x: -6, z: -38, soldados: 1, atiradores: [0], lobos: 1 },
-    { gatilhoZ: -52, n: 2, x: 4, z: -80, soldados: 1, escudos: 1, atiradores: [3] },
-    { gatilhoZ: -92, n: 0, x: -4, z: -114, escudos: 1, atiradores: [5], ursos: 1 },
-    { gatilhoZ: -142, n: 2, x: 0, z: -168, soldados: 2, atiradores: [6, 7] },
+    { gatilhoZ: -52, n: 2, x: 4, z: -80, soldados: 1, escudos: 1, atiradores: [3], lobos: 1 },
+    { gatilhoZ: -92, n: 1, x: -4, z: -114, escudos: 1, atiradores: [5], ursos: 1 },
+    { gatilhoZ: -142, n: 2, x: 0, z: -168, soldados: 2, atiradores: [6, 7], lobos: 1 },
     { gatilhoZ: -184, n: 1, x: -4, z: -221, escudos: 1, atiradores: [8, 9], lobos: 2 },
-    { gatilhoZ: -216, n: 2, x: -2, z: -237, soldados: 1, escudos: 1, atiradores: [11] },
+    { gatilhoZ: -216, n: 2, x: -2, z: -237, soldados: 1, escudos: 1, atiradores: [11], ursos: 1 },
   ],
 };
 export const DESENHOS = { 1: DESENHO_FASE1, 2: DESENHO_FASE2, 3: DESENHO_FASE3, 4: DESENHO_FASE4, 5: DESENHO_FASE5 };

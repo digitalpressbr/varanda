@@ -310,3 +310,14 @@ body.noTanque #btAtirarE { bottom: calc(var(--sa-b) + 46vh); }
 #erroNome { color: #ffb0a0; font-weight: 700; opacity: 1; min-height: 1.2em; }
 #ptsRanking:empty { display: none; }
 #ptsRanking:not(:empty) + p { display: none; }      /* com a linha do ranking, a dica geral sai para a tela não passar da altura */
+
+/* tela de fases: vencida (verde, com recorde e "Jogar de novo"), a próxima a jogar (laranja, em destaque) e bloqueada */
+#resumoFases { font-size: calc(var(--u) * 1.9); margin: 0 0 1.2vh; }
+#resumoFases b { color: #ffd45a; }
+#listaFases button { line-height: 1.15; }
+#listaFases button .n i { font-style: normal; font-size: 0.6em; color: #b8ffb0; vertical-align: middle; }
+#listaFases button .nm { font-size: 0.82em; }
+#listaFases button .ac { margin-top: 3px; padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.28); font-size: 0.78em; white-space: nowrap; }
+#listaFases button.vencida { background: linear-gradient(180deg, #3f9a4a, #23662d); box-shadow: 0 4px 0 #103a17; }
+#listaFases button.agora { outline: 3px solid #ffe08a; outline-offset: 1px; }
+.botoes button.azul { background: linear-gradient(180deg, #3d8fe0, #1f5aa6); box-shadow: 0 5px 0 #0f2f5c; }

@@ -424,6 +424,7 @@ function irParaMenu(escolher = false) {
   $('txtPontosJogador').textContent = tp ? ` · ${milhar(tp)} pontos` : '';
   const emAndamento = dados.partida && FASES[dados.partida.fase - 1] && FASES[dados.partida.fase - 1].implementada ? dados.partida : null;
   $('btContinuar').disabled = !dados.jaJogou;
+  $('btContinuar').classList.toggle('oculto', !dados.jaJogou); $('btJogar').classList.toggle('oculto', !!dados.jaJogou);
   $('btContinuar').textContent = emAndamento ? `Continuar (fase ${emAndamento.fase})` : 'Continuar';
   $('dicaInicio').textContent = movel ? 'Jogue com o aparelho deitado.' : 'No computador: W, A, S, D para andar, mouse para mirar, clique para atirar, F para o golpe, E para o tanque e P para pausar.';
   mostrarTela('telaInicio');
@@ -742,29 +743,34 @@ function sairDoJogo() {
 
 function abrirFases() {
   const lista = $('listaFases'); lista.innerHTML = '';
+  const rec = dados.recordes || {};
+  const relogio = (t) => typeof t === 'number' && t > 0 ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : '';
+  let vencidas = 0, prontas = 0, marcouAgora = false;
   for (const f of FASES) {
     const b = document.createElement('button');
-    const liberada = f.numero <= dados.desbloqueada;
-    let st, cls;
+    const liberada = f.numero <= dados.desbloqueada, r = rec[f.numero], venceu = !!(r || dados.melhorias[f.numero]);
+    if (f.implementada) prontas++;
+    let st, cls, acao = '';
     if (!f.implementada) { st = 'Em construção'; cls = 'breve'; }
-    else if (!liberada) { st = 'Bloqueada'; cls = 'bloq'; }
-    else {
-      const r = (dados.recordes || {})[f.numero];
-      st = r ? '★'.repeat(r.estrelas) + '☆'.repeat(3 - r.estrelas) + ' ' + milhar(r.pontos) : (dados.melhorias[f.numero] ? 'Vencida ✔' : 'Pronta');
-      cls = 'pronta';
-    }
+    else if (!liberada) { st = `🔒 Vença a fase ${f.numero - 1}`; cls = 'bloq'; }
+    else if (venceu) {
+      vencidas++; cls = 'vencida';
+      st = r ? `${'★'.repeat(r.estrelas)}${'☆'.repeat(3 - r.estrelas)} ${milhar(r.pontos)} pts${relogio(r.tempo) ? ' · ' + relogio(r.tempo) : ''}` : '✔ Vencida · sem recorde';
+      acao = 'Jogar de novo';
+    } else { st = 'Ainda não venceu'; cls = 'pronta' + (marcouAgora ? '' : ' agora'); marcouAgora = true; acao = '▶ Jogar'; }
     b.className = cls;
-    b.innerHTML = `<span class="n">${f.numero}</span><span>${f.chefe}</span><span class="st">${st}</span>`;
+    b.innerHTML = `<span class="n">${f.numero}${venceu && f.implementada && liberada ? ' <i>✔</i>' : ''}</span><span class="nm">${f.chefe}</span><span class="st">${st}</span>${acao ? `<span class="ac">${acao}</span>` : ''}`;
     b.onclick = () => {
       tocar.clique();
       if (!f.implementada) { avisoTela(`A fase ${f.numero} ainda está em construção.`); return; }
-      if (!liberada) { avisoTela('Vença a fase anterior para liberar esta.'); return; }
+      if (!liberada) { avisoTela(`Vença a fase ${f.numero - 1} para liberar a fase ${f.numero}.`); return; }
       comecarFase(f.numero);
     };
     lista.appendChild(b);
   }
   const c = salvar.contarMelhorias(dados);
-  $('melhoriasAtuais').textContent = `Pontos: ${milhar(salvar.totalPontos(dados))} · Melhorias: ❤️ energia ×${c.energia} · 💥 AK-47 ×${c.dano} · 🛡️ tanque ×${c.tanque}`;
+  $('resumoFases').innerHTML = `Você venceu <b>${vencidas}</b> de ${prontas} fases · Total: <b>${milhar(salvar.totalPontos(dados))} pontos</b>`;
+  $('melhoriasAtuais').textContent = `O total é a soma do seu recorde em cada fase e vale para o ranking. Melhorias: ❤️ energia ×${c.energia} · 💥 AK-47 ×${c.dano} · 🛡️ tanque ×${c.tanque}`;
   $('btNova').textContent = 'Nova partida';
   mostrarTela('telaFases');
 }
@@ -829,6 +835,7 @@ function trocarSom() {
 }
 
 $('btJogar').onclick = () => { tocar.clique(); som.iniciar(); if (!dados.jaJogou) comecarFase(1); else abrirFases(); };
+$('btFases').onclick = () => { tocar.clique(); som.iniciar(); abrirFases(); };
 $('btContinuar').onclick = () => {
   som.iniciar(); tocar.clique();
   const p = dados.partida;
@@ -1177,8 +1184,8 @@ function atualizarDrones(dt) {
       fila.push({ x: p.x, z: p.z, t: 1.2 + i * 1.4, classe: 'lobo' });
     }
     for (let i = 0; i < (o.ursos || 0); i++) fila.push({ x: o.x, z: o.z - 12 - i * 5, t: 3.5 + i * 4, classe: 'urso' });
-    if (o.lobos) { tocar.uivo(); agendar(1.2, () => dica('Lobos-robô! Quando o olho piscar, ele vai pular em você: corra para o lado.', 6, 'lobo')); }
-    if (o.ursos) agendar(o.lobos && !mostradas.has('urso') ? 8 : 4.5, () => dica('Urso-robô! Quando ele levantar e rugir, corra para o lado: ele vem com tudo. Atire quando ele parar cansado.', 8, 'urso'));
+    if (o.lobos) { tocar.uivo(); agendar(1.2, () => dica((fase.cenario.neve ? 'Lobos da neve!' : 'Lobos!') + ' Quando o olho piscar, ele vai pular em você: corra para o lado.', 6, 'lobo')); }
+    if (o.ursos) agendar(o.lobos && !mostradas.has('urso') ? 8 : 4.5, () => dica((fase.cenario.neve ? 'Urso-polar!' : 'Urso!') + ' Quando ele levantar e rugir, corra para o lado: ele vem com tudo. Atire quando ele parar cansado.', 8, 'urso'));
     if (ini.tipo === 'serra') dica('Robôs-serra! Quando o olho piscar, saia da frente: eles avançam em linha reta.', 5, 'drones');
     else if (o.soldados) dica('Soldados-robô! Quando a luz vermelha mirar em você, corra para o lado.', 6, 'soldado');
     else dica('Robôs à vista! Mire e atire.', 3.5, 'drones');
@@ -1928,7 +1935,7 @@ function criarBicho(x, z, classe) {
   const cfg = fase[classe] || (lobo
     ? { energia: Math.round(ini.energia * 0.6), velocidade: ini.velocidade * 1.2, dano: Math.round(ini.dano * 1.1) }
     : { energia: Math.round(ini.energia * 3.5), velocidade: 3.2, dano: Math.round(ini.dano * 1.8) });
-  const g = lobo ? criarLoboRobo() : criarUrsoRobo();
+  const neve = !!fase.cenario.neve, g = lobo ? criarLoboRobo(neve) : criarUrsoRobo(neve);
   _pt.x = x; _pt.z = z; mundo.limitar(_pt, lobo ? 0.6 : 1.1);
   const d = {
     tipo: 'drone', classe, chao: true, bicho: true, raio: lobo ? 0.62 : 1.0, g, pos: new THREE.Vector3(_pt.x, lobo ? 0.92 : 1.08, _pt.z), energia: cfg.energia, cfg,
