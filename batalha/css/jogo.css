@@ -1,3 +1,4 @@
+:root { color-scheme: only light; }   /* o tema escuro forçado do celular não mexe nas cores do jogo */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
   margin: 0; height: 100%; overflow: hidden; background: #10180f; color: #fff;
