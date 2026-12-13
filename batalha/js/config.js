@@ -3,7 +3,7 @@
 // "implementada: false" = fase planejada, ainda em construção.
 // "referencia" = imagem de consulta em Jogos\cameraman-referencias (fora do jogo; ver docs/referencias-visuais.md).
 
-export const VERSAO = '0.20.0';
+export const VERSAO = '0.21.0';
 
 export const BASE = {
   energiaJogador: 100,
@@ -78,7 +78,7 @@ export function dificuldadeDaFase(n) {
 export const PONTOS = {
   robo: 100, roboGolpe: 150, roboAliado: 40,   // robô derrubado com tiro / com o golpe de perto / pelo aliado
   soldado: 150, atirador: 200, escudeiro: 200, // soldado-robô a pé / atirador escondido atrás da árvore / robô de escudo
-  lobo: 200, urso: 700,                        // lobo-robô (corre e pula) / urso-robô (aguenta muito tiro e investe)
+  lobo: 200, urso: 700, yeti: 1200,                        // lobo-robô (corre e pula) / urso-robô (aguenta muito tiro e investe)
   chefe: 1000, chefePorFase: 250,
   vida: 300,                     // por vida que sobrou no fim
   pontariaMax: 1000,             // 100% dos tiros no alvo
@@ -200,12 +200,37 @@ export const FASES = [
     tempoAlvo: 940, estrelas: [9800, 12600],
   },
   {
-    numero: 6, referencia: 'fase-06-gigante-das-lanternas.png', implementada: false,
+    numero: 6, referencia: 'fase-06-gigante-das-lanternas.png', implementada: true,
     chefe: 'Gigante das Lanternas',
-    resumo: 'Robô grande com lanternas e quatro televisores. Solta uma luz que atrapalha a visão e depois dá um soco.',
-    cenario: { ceu: 0x6f7f9c, nevoa: 0x6f7d78, chao: 0x44582b, caminho: 0x6e5640 },
-    inimigos: { energia: 58, velocidade: 7.5, dano: 15, maxSimultaneos: 6 },
+    resumo: 'No caminho mora o Pé-Grande, que joga bolas de neve: saia do círculo azul. O chefe acende as lanternas e depois dá um soco: saia do círculo vermelho e atire quando o punho ficar preso no chão.',
+    lugar: 'Vale do Pé-Grande',
+    // montanha de neve no fim da tarde (mais escura, para as lanternas do chefe aparecerem). No caminho tem uma caverna
+    // de gelo comprida, com pontas de gelo que caem do teto, e dois Pés-Grandes que jogam bolas de neve.
+    cenario: {
+      ceu: 0x8e9fbe, nevoa: 0xb9c4d8, chao: 0xdfe6f0, caminho: 0xaab0ba, neve: true,
+      ceuFoto: { horizonte: 0xc9b8c4, tom: 0xb4bedc },
+      luz: { sol: 0xffd9b8, forca: 1.75, hemiCeu: 0xbccbee, hemiChao: 0x8690a6, hemiForca: 1.05, giro: 0.9, exposicao: 0.95, nevoaPerto: 20, nevoaLonge: 84 },
+      mata: { pinho: 0.92, tom: [0.94, 0.99, 1.06], capim: [1.15, 1.2, 1.4] },
+      tomChao: 0xeef2fa,
+      clima: {
+        tipo: 'neve',
+        fechado: { sol: 0xb9c2d8, forca: 1.25, hemiCeu: 0xb8c4dc, hemiChao: 0x7c879c, hemiForca: 1.05, exposicao: 0.92, nevoaPerto: 13, nevoaLonge: 66, nevoa: 0xaab4c8, ceu: 0x97a3ba },
+        etapas: [{ p: 0, chuva: 0.5, escuro: 0.4, raios: 0 }, { p: 0.45, chuva: 1, escuro: 0.9, raios: 0 }, { p: 0.8, chuva: 0.8, escuro: 0.8, raios: 0 }, { p: 1, chuva: 0.35, escuro: 0.6, raios: 0 }],
+      },
+    },
+    inimigos: { tipo: 'misto', energia: 58, velocidade: 7.5, dano: 15, maxSimultaneos: 6 },
+    soldado: { energia: 78, velocidade: 3.8, dano: 11, velocidadeTiro: 18, tiros: 3 },
+    atirador: { energia: 64, dano: 13, velocidadeTiro: 20, giro: 1.16, pausa: 2.2 },
+    escudeiro: { energia: 86, velocidade: 3.1, dano: 12, velocidadeTiro: 17.5, tiros: 2 },
+    // Pé-Grande: aguenta bem mais que o urso, anda devagar e joga bolas de neve de longe (dano = cada bola; de perto, o pisão vale 1,6 vez)
+    yeti: { energia: 1500, velocidade: 2.7, dano: 20, raioBola: 2.3, intervalo: 3.3 },
+    estalactite: { dano: 12 },
+    chefeTipo: 'lanternas',
+    // dano = o soco; alcanceSoco = raio do círculo vermelho; clarao = força máxima da claridade na tela (0 a 1, nunca tela toda branca)
+    chefeDados: { energia: 3300, dano: 26, alcanceSoco: 4.4, clarao: 0.7, blindagem: 0.4 },
+    tempoAlvo: 1080, estrelas: [11200, 14400],
   },
+
   {
     numero: 7, referencia: null, implementada: false,
     chefe: 'TV Man Transformador',

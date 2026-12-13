@@ -14,7 +14,8 @@ import { criarSerra, criarCameramanPrivada, criarDesentupidor } from './modelos2
 import { criarSoldado, criarTiroLaser, criarCaixaSomGigante, criarFio, geoOnda, materialOnda } from './modelos3.js';
 import { criarTVManCabeca, criarMiraTorreta } from './modelos4.js';
 import { criarTVManEspadachim } from './modelos5.js';
-import { criarLoboRobo, criarUrsoRobo } from './modelos6.js';
+import { criarLoboRobo, criarUrsoRobo, criarYeti } from './modelos6.js';
+import { criarGiganteLanternas, criarMarcaSoco } from './modelos7.js';
 import { criarClima } from './clima.js';
 import { tex } from './texturas.js';
 
@@ -284,15 +285,16 @@ function montarFase(n) {
   aliado = { g: ag, pos: ag.position, yaw: 0, espera: 1, idx: 0, anim: 0, clarao: 0 };
 
   // chefe
-  const privada = fase.chefeTipo === 'privada', caixaSom = fase.chefeTipo === 'caixaSom', espad = fase.chefeTipo === 'espadachim';
+  const privada = fase.chefeTipo === 'privada', caixaSom = fase.chefeTipo === 'caixaSom', espad = fase.chefeTipo === 'espadachim', lant = fase.chefeTipo === 'lanternas';
   const duas = fase.chefeTipo === 'cabeca' ? criarTVManCabeca() : null;          // corpo e cabeça separados
-  const cg = duas ? duas.corpo : espad ? criarTVManEspadachim() : caixaSom ? criarCaixaSomGigante() : privada ? criarCameramanPrivada() : criarTVManRoxo(); cena.add(cg); sombra(cg); criarBlob(cg, duas || espad ? 1.5 : caixaSom ? 3.3 : privada ? 2 : 1.3);
-  if (caixaSom || duas || espad) cg.rotation.order = 'YXZ';
+  const cg = lant ? criarGiganteLanternas() : duas ? duas.corpo : espad ? criarTVManEspadachim() : caixaSom ? criarCaixaSomGigante() : privada ? criarCameramanPrivada() : criarTVManRoxo(); cena.add(cg); sombra(cg); criarBlob(cg, lant ? 3.0 : duas || espad ? 1.5 : caixaSom ? 3.3 : privada ? 2 : 1.3);
+  if (caixaSom || duas || espad || lant) cg.rotation.order = 'YXZ';
   const estrelas = new THREE.Group();
   for (let i = 0; i < 3; i++) { const e = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), mat(0xffe14a, { brilho: true })); e.position.set(Math.cos(i * 2.1) * 0.9, 0, Math.sin(i * 2.1) * 0.9); estrelas.add(e); }
-  estrelas.position.y = caixaSom ? 8.6 : espad ? 6.5 : privada ? 4.3 : 4.1; estrelas.visible = false; cg.add(estrelas);
+  estrelas.position.y = lant ? 8.9 : caixaSom ? 8.6 : espad ? 6.5 : privada ? 4.3 : 4.1; estrelas.visible = false; cg.add(estrelas);
   if (caixaSom) estrelas.scale.setScalar(2.4);
   if (espad) estrelas.scale.setScalar(1.5);
+  if (lant) estrelas.scale.setScalar(2.3);
   if (duas) { duas.cabeca.add(estrelas); estrelas.position.y = 1.4; estrelas.scale.setScalar(1.3); }
   const anelAviso = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.08, 6, 28), new THREE.MeshBasicMaterial({ color: 0xff4040, transparent: true, opacity: 0.8 }));
   anelAviso.rotation.x = Math.PI / 2; anelAviso.position.y = 0.2; anelAviso.visible = false; cg.add(anelAviso);
@@ -301,8 +303,8 @@ function montarFase(n) {
     estado: 'aguardando', t: 0, ativo: false, fase2: false, investidas: 0, ang: 0, dir: new THREE.Vector3(), acertou: false,
     flash: 0, estrelas, anelAviso, nome: fase.chefe, tirosBlindado: 0, estadoAnt: '',
     // onde o tiro acerta (altura a partir do chão do chefe e raio) e o meio do corpo, para o aliado mirar
-    esf: espad ? [{ dy: 1.5, r: 1.0 }, { dy: 3.3, r: 1.1 }, { dy: 4.9, r: 0.95 }] : duas ? [{ dy: 1.5, r: 0.95 }, { dy: 3.1, r: 1.0 }, { dy: 4.87, r: 1.0 }] : caixaSom ? [{ dy: 1.55, r: 1.3 }, { dy: 4.5, r: 1.65 }, { dy: 7.05, r: 1.35 }] : privada ? [{ dy: 1.7, r: 1.45 }, { dy: 3.85, r: 1.05 }] : [{ dy: 1.75, r: 0.85 }, { dy: 2.95, r: 0.9 }],
-    meio: espad ? 3.2 : duas ? 3.0 : caixaSom ? 4.5 : privada ? 2.8 : 1.8, dest: new THREE.Vector3(), rajadas: 0, mao: 0, lancT: 0, rearmar: 0,
+    esf: lant ? [{ dy: 1.6, r: 1.35 }, { dy: 4.9, r: 1.75 }, { dy: 7.1, r: 1.2 }] : espad ? [{ dy: 1.5, r: 1.0 }, { dy: 3.3, r: 1.1 }, { dy: 4.9, r: 0.95 }] : duas ? [{ dy: 1.5, r: 0.95 }, { dy: 3.1, r: 1.0 }, { dy: 4.87, r: 1.0 }] : caixaSom ? [{ dy: 1.55, r: 1.3 }, { dy: 4.5, r: 1.65 }, { dy: 7.05, r: 1.35 }] : privada ? [{ dy: 1.7, r: 1.45 }, { dy: 3.85, r: 1.05 }] : [{ dy: 1.75, r: 0.85 }, { dy: 2.95, r: 0.9 }],
+    meio: lant ? 4.6 : espad ? 3.2 : duas ? 3.0 : caixaSom ? 4.5 : privada ? 2.8 : 1.8, dest: new THREE.Vector3(), rajadas: 0, mao: 0, lancT: 0, rearmar: 0,
     // Caixa de Som Gigante: ondas da série, passo da caminhada, queda do céu, braço que cai na segunda etapa
     serie: 0, angOnda: 0, ladoOnda: 1, andar: 0, vy: 0, bracoSolto: null, previa: null,
     // TV Man de Cabeça Destacável: a cabeça (modelo separado), as linhas de mira, o desvio e a salva de lasers
@@ -311,6 +313,8 @@ function montarFase(n) {
     giros: 0, hitT: 0, somT: 0, rebate: false, rebateT: 0,
   };
   if (espad) for (let i = 0; i < 2; i++) { const m = criarMiraTorreta(); cena.add(m); chefe.miras.push(m); }
+  // Gigante das Lanternas: marca do soco no chão, força da luz das lanternas e da claridade na tela
+  if (lant) { chefe.marca = criarMarcaSoco(fase.chefeDados.alcanceSoco); cena.add(chefe.marca); Object.assign(chefe, { clarao: 0, luz: 0.1, socos: 0, socoX: 0, socoZ: 0, travou: false, maoAlt: false, balanco: 0, aj: 0, tTotal: 1 }); }
   if (duas) {
     cena.add(duas.cabeca); sombra(duas.cabeca); criarBlob(duas.cabeca, 0.95); duas.cabeca.visible = false;
     for (let i = 0; i < 2; i++) { const m = criarMiraTorreta(); cena.add(m); chefe.miras.push(m); }
@@ -320,6 +324,7 @@ function montarFase(n) {
 
   ondas = D.ondas.map(o => ({ ...o, feita: false }));
   drones = []; fila = []; projeteis = []; drops = []; timers = []; tirosInimigos = [];
+  bolasNeve = []; jog.frio = 0; criarEstalactites(); limparTelaFase6();
   ondasSom = []; fio = null; contaMisto = 0;
   placar.pontos = placar.tempo = placar.tiros = placar.acertos = placar.robos = 0;
   jog.vidas = BASE.vidasPorFase;
@@ -375,16 +380,20 @@ function colocarNoCheckpoint() {
   mundo.limitar(aliado.pos, 0.4);
   rastro = [{ x: aliado.pos.x, z: aliado.pos.z }, { x: jog.pos.x, z: jog.pos.z }]; aliado.idx = 1;
   // inimigos pequenos somem; o chefe mantém a energia que tinha
+  const yetisVivos = drones.filter(d => d.ativo && d.yeti).map(d => ({ x: d.origX, z: d.origZ }));      // o Pé-Grande não some: volta para o lugar dele, inteiro
   for (const d of drones) { d.g.visible = false; cena.remove(d.g); }
   drones = []; fila = [];
+  for (const y of yetisVivos) fila.push({ x: y.x, z: y.z, t: 1.5, classe: 'yeti' });
+  limparNeve(); jog.frio = 0; limparTelaFase6();
   limparOndasSom();
   for (const p of projeteis) cena.remove(p.m); projeteis = [];
   for (const p of tirosInimigos) cena.remove(p.g); tirosInimigos = [];
   if (chefe.ativo && chefe.estado !== 'derrotado') {
-    const privada = fase.chefeTipo === 'privada', caixaSom = fase.chefeTipo === 'caixaSom', cabeca = fase.chefeTipo === 'cabeca', espad = fase.chefeTipo === 'espadachim';
+    const privada = fase.chefeTipo === 'privada', caixaSom = fase.chefeTipo === 'caixaSom', cabeca = fase.chefeTipo === 'cabeca', lant = fase.chefeTipo === 'lanternas', espad = fase.chefeTipo === 'espadachim' || lant;
     chefe.estado = caixaSom || cabeca || espad ? 'andando' : privada ? 'voando' : 'rondando'; chefe.t = 3.5; chefe.rajadas = 0;
     chefe.pos.set(D.arena.x, caixaSom || cabeca || espad ? 0 : privada ? 2 : 0.5, D.arena.z - 10); chefe.dest.copy(chefe.pos);
     if (espad) { chefe.serie = 0; chefe.rebate = false; chefe.vy = 0; }
+    if (lant) { chefe.socos = 0; chefe.marca.visible = false; chefe.clarao = 0; }
     if (cabeca) encaixarCabeca(chefe);                    // a cabeça volta para o corpo
     if (caixaSom) { const u = chefe.g.userData; u.corpo.rotation.set(0, 0, 0); u.corpo.position.y = 0; u.cabeca.rotation.z = 0; }
     if (privada) { const u = chefe.g.userData; u.desD.visible = u.desE.visible = true; }
@@ -413,6 +422,7 @@ const SESSAO = 'bf_jogador_escolhido';
 function sessaoEscolhida() { try { return sessionStorage.getItem(SESSAO) === '1'; } catch (e) { return false; } }
 function marcarSessao(v) { try { if (v) sessionStorage.setItem(SESSAO, '1'); else sessionStorage.removeItem(SESSAO); } catch (e) {} }
 function irParaMenu(escolher = false) {
+  limparTelaFase6();
   estado = 'menu'; entrada.ativo = false; soltarTudo();
   if (document.pointerLockElement) document.exitPointerLock();
   som.ambienteDesligar();
@@ -1004,7 +1014,8 @@ function golpe() {
     const alcance = BASE.alcanceGolpe + (a.tipo === 'chefe' ? 1.4 : 0.5);
     if (d < alcance && (dx * fx + dz * fz) / (d || 1) > 0.25) {
       causarDano(a, BASE.danoGolpe, tmpV.set(a.pos.x, a.pos.y + (a.tipo === 'chefe' ? 1.7 : 0), a.pos.z), 'golpe');
-      if (a.tipo === 'drone' && a.classe === 'urso') { a.vel.set(dx / d * 2.5, 0, dz / d * 2.5); if (a.estado === 'vindo') a.espera = Math.max(a.espera, 0.5); }      // o urso é pesado: quase não sai do lugar
+      if (a.tipo === 'drone' && a.classe === 'yeti') { /* o Pé-Grande nem sai do lugar */ }
+      else if (a.tipo === 'drone' && a.classe === 'urso') { a.vel.set(dx / d * 2.5, 0, dz / d * 2.5); if (a.estado === 'vindo') a.espera = Math.max(a.espera, 0.5); }      // o urso é pesado: quase não sai do lugar
       else if (a.tipo === 'drone') { a.vel.set(dx / d * 9, 3, dz / d * 9); a.estado = 'recuando'; a.t = 0.9; }
       marcarAcerto(); tocar.impacto(); jog.tremor = Math.max(jog.tremor, 0.1); soltarFaiscas(tmpV, 6, 0x9fe8ff, 5);
     }
@@ -1104,6 +1115,7 @@ function atualizarProjeteis(dt) {
 function criarInimigo(x, z, classe, arv) {
   classe = classe || fase.inimigos.tipo || 'lamina';
   if (classe === 'misto') classe = contaMisto++ % 2 ? 'serra' : 'lamina';        // fase 3 em diante: os dois voadores se alternam
+  if (classe === 'yeti') return criarPeGrande(x, z);
   if (classe === 'lobo' || classe === 'urso') return criarBicho(x, z, classe);
   if (classe === 'soldado' || classe === 'atirador' || classe === 'escudeiro') return criarSoldadoInimigo(x, z, classe, arv);
   const serra = classe === 'serra';
@@ -1136,7 +1148,8 @@ function destruirDrone(d, comPremio, fonte) {
   const base = d.bicho ? PONTOS[d.classe] : d.classe === 'atirador' ? PONTOS.atirador : d.classe === 'escudeiro' ? PONTOS.escudeiro : d.classe === 'soldado' ? PONTOS.soldado : PONTOS.robo;
   const pts = fonte === 'golpe' ? base + (PONTOS.roboGolpe - PONTOS.robo) : fonte === 'aliado' ? PONTOS.roboAliado : base;
   somarPontos(pts); aviso('+' + pts, 0.7, true);
-  if (d.classe === 'urso') { criarDrop(d.pos.x - 0.9, d.pos.z); criarDrop(d.pos.x + 0.9, d.pos.z); criarDrop(d.pos.x, d.pos.z + 0.9); criarDrop(d.pos.x, d.pos.z - 0.9); }      // o urso gasta muita bala: sempre devolve quatro caixotinhos
+  if (d.classe === 'yeti') { for (let i = 0; i < 4; i++) criarDrop(d.pos.x + Math.cos(i * 1.57) * 1.5, d.pos.z + Math.sin(i * 1.57) * 1.5); aviso('Pé-Grande derrubado!', 1.6, true); }      // devolve mais quatro caixotinhos quando cai
+  else if (d.classe === 'urso') { criarDrop(d.pos.x - 0.9, d.pos.z); criarDrop(d.pos.x + 0.9, d.pos.z); criarDrop(d.pos.x, d.pos.z + 0.9); criarDrop(d.pos.x, d.pos.z - 0.9); }      // o urso gasta muita bala: sempre devolve quatro caixotinhos
   else if (d.classe === 'lobo') { criarDrop(d.pos.x - 0.5, d.pos.z); criarDrop(d.pos.x + 0.5, d.pos.z); }      // o lobo devolve dois
   else if (Math.random() < MUN.chanceDrop) criarDrop(d.pos.x, d.pos.z);
 }
@@ -1166,13 +1179,14 @@ function atualizarDrones(dt) {
     // a cada fase a onda é maior e chega de mais lados: pela frente (o ponto da onda), pelos flancos e pelas costas
     const dif = dificuldadeDaFase(fase.numero), frente = Math.atan2(o.x - jog.pos.x, o.z - jog.pos.z);
     const LADOS = [0, 1.45, -1.45, Math.PI];
-    for (let i = 0; i < o.n + dif.extra; i++) {
+    const extra = o.semExtra ? 0 : dif.extra, reforco = o.semExtra ? 0 : dif.reforco;
+    for (let i = 0; i < o.n + extra; i++) {
       const lado = i % dif.lados;
       if (lado === 0) fila.push({ x: o.x + (Math.random() - 0.5) * 8, z: o.z + (Math.random() - 0.5) * 6, t: 0 });
       else fila.push({ rel: true, ang: frente + LADOS[lado] + (Math.random() - 0.5) * 0.5, R: 23 + Math.random() * 6, t: 0.5 * i });
     }
     // reforço: chega alguns segundos depois, por trás ou pelos lados de onde o jogador estiver
-    for (let i = 0; i < dif.reforco; i++) fila.push({ rel: true, ang: frente + Math.PI + (Math.random() - 0.5) * 2.2, R: 24 + Math.random() * 6, t: 7 + i * 1.6 });
+    for (let i = 0; i < reforco; i++) fila.push({ rel: true, ang: frente + Math.PI + (Math.random() - 0.5) * 2.2, R: 24 + Math.random() * 6, t: 7 + i * 1.6 });
     // soldados-robô a pé (chegam andando pelo caminho) e atiradores escondidos atrás das árvores grossas
     for (let i = 0; i < (o.soldados || 0); i++) fila.push({ x: o.x + (i % 2 ? 4 : -4), z: o.z - 4 - i * 3, t: 0.8 + i * 1.6, classe: 'soldado' });
     for (let i = 0; i < (o.escudos || 0); i++) fila.push({ x: o.x + (i % 2 ? -6 : 6), z: o.z - 7 - i * 3, t: 2.2 + i * 2, classe: 'escudeiro' });
@@ -1185,6 +1199,8 @@ function atualizarDrones(dt) {
       fila.push({ x: p.x, z: p.z, t: 1.2 + i * 1.4, classe: 'lobo' });
     }
     for (let i = 0; i < (o.ursos || 0); i++) fila.push({ x: o.x, z: o.z - 12 - i * 5, t: 3.5 + i * 4, classe: 'urso' });
+    for (let i = 0; i < (o.yetis || 0); i++) fila.push({ x: o.x, z: o.z - 12 - i * 6, t: 1 + i * 5, classe: 'yeti' });
+    if (o.yetis) { agendar(1.6, () => { tocar.rugido(20); aviso('Pé-Grande!', 2, true); }); agendar(3, () => dica('Pé-Grande! Ele joga bolas de neve: olhe o círculo azul no chão e saia de dentro dele.', 8, 'yeti')); }
     if (o.lobos) { tocar.uivo(); agendar(1.2, () => dica((fase.cenario.neve ? 'Lobos da neve!' : 'Lobos!') + ' Quando o olho piscar, ele vai pular em você: corra para o lado.', 6, 'lobo')); }
     if (o.ursos) agendar(o.lobos && !mostradas.has('urso') ? 8 : 4.5, () => dica((fase.cenario.neve ? 'Urso-polar!' : 'Urso!') + ' Quando ele levantar e rugir, corra para o lado: ele vem com tudo. Atire quando ele parar cansado.', 8, 'urso'));
     if (ini.tipo === 'serra') dica('Robôs-serra! Quando o olho piscar, saia da frente: eles avançam em linha reta.', 5, 'drones');
@@ -1213,6 +1229,7 @@ function atualizarDrones(dt) {
     const v = ini.velocidade;
     const raioAtaque = jog.noTanque ? 3.4 : 2.3;
     const u = d.g.userData;
+    if (d.yeti) { atualizarPeGrande(d, dt, alvo, dx, dz, dist); continue; }
     if (d.bicho) { atualizarBicho(d, dt, alvo, dx, dz, dist); continue; }
     if (d.chao) { atualizarSoldado(d, dt, alvo, dx, dz, dist); continue; }
     if (dist > BASE.distanciaMaximaRobo && d.estado !== 'golpe' && d.estado !== 'rasante') {
@@ -1363,7 +1380,7 @@ function atualizarChefe(dt) {
       return;
     }
     c.anelAviso.visible = false; c.estrelas.visible = false;
-    if (fase.chefeTipo === 'caixaSom' || fase.chefeTipo === 'espadachim') {                    // o gigante e o espadachim caem de costas
+    if (fase.chefeTipo === 'caixaSom' || fase.chefeTipo === 'espadachim' || fase.chefeTipo === 'lanternas') {                    // os gigantes e o espadachim caem de costas
       c.g.rotation.x = Math.min(1.5, (2.2 - c.t) * (2.2 - c.t) * 0.55);
       if (!c.tombou && c.g.rotation.x >= 1.5) { c.tombou = true; tocar.bracoCai(); jog.tremor = Math.max(jog.tremor, 0.5); }
     } else { c.g.rotation.y += dt * 6; c.pos.y = Math.max(0, c.pos.y - dt * 1.2); }
@@ -1378,7 +1395,8 @@ function atualizarChefe(dt) {
     jog.chefeCp = true; atualizarMarcos(); salvarPartida();
     $('chefe').classList.remove('oculto'); $('nomeChefe').textContent = c.nome.toUpperCase();
     aviso(c.nome + '!', 2.2);
-    if (fase.chefeTipo === 'espadachim') dica('Linhas vermelhas: ele vai atirar laser, corra para o lado. Espada levantada: ele vai girar, corra para longe!', 9, 'chefe');
+    if (fase.chefeTipo === 'lanternas') dica('Quando as lanternas acenderem, olhe para o lado ou fique atrás de uma pedra. Depois vem o soco: saia do círculo vermelho!', 9, 'chefe');
+    else if (fase.chefeTipo === 'espadachim') dica('Linhas vermelhas: ele vai atirar laser, corra para o lado. Espada levantada: ele vai girar, corra para longe!', 9, 'chefe');
     else if (fase.chefeTipo === 'cabeca') dica('A cabeça dele sai voando e atira laser. Quando aparecerem as linhas vermelhas, corra para o lado ou fique atrás de uma pedra!', 9, 'chefe');
     else if (fase.chefeTipo === 'caixaSom') dica('Ele solta ondas de som pelo chão. Corra para a abertura da onda ou fique atrás de uma pedra!', 9, 'chefe');
     else if (fase.chefeTipo === 'privada') dica('Quando a lente dele piscar, ele vai lançar os desentupidores. Corra para o lado ou se esconda atrás de uma pedra!', 8, 'chefe');
@@ -1398,6 +1416,7 @@ function atualizarChefe(dt) {
   if (fase.chefeTipo === 'caixaSom') { logicaCaixaSom(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist); barraDoChefe(); return; }
   if (fase.chefeTipo === 'cabeca') { logicaCabeca(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist); barraDoChefe(); return; }
   if (fase.chefeTipo === 'espadachim') { logicaEspadachim(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist); barraDoChefe(); return; }
+  if (fase.chefeTipo === 'lanternas') { logicaLanternas(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist); barraDoChefe(); return; }
   const ux = c.g.userData;
   const corTela = ux.telaMat.color;
   if (ux.chiado) ux.chiado.offset.set(Math.random(), Math.random());   // chiado da TV
@@ -1883,6 +1902,7 @@ function danoChefe(v, fonte, ponto) {
     if (fase.chefeTipo === 'caixaSom') { c.estado = 'recuando'; c.t = 6; c.serie = 0; aviso('O braço dele está quebrando!', 2.2, true); }     // segunda etapa: o braço cai e vira um fio elétrico
     else if (fase.chefeTipo === 'cabeca') aviso('A cabeça ficou mais rápida!', 1.8, true);          // segunda etapa: voa mais depressa e dá duas salvas
     else if (fase.chefeTipo === 'espadachim') aviso('Ele ficou mais rápido e gira duas vezes!', 2.4, true);
+    else if (fase.chefeTipo === 'lanternas') aviso('Ele ficou mais rápido e dá dois socos!', 2.4, true);
     else {
       aviso('Ele ficou mais rápido!', 1.8, true);
       fila.push({ x: D.arena.x - 10, z: D.arena.z - 12 }, { x: D.arena.x + 10, z: D.arena.z - 12 });
@@ -1897,6 +1917,7 @@ function danoChefe(v, fonte, ponto) {
     if (c.g.userData.jatos) for (const j of c.g.userData.jatos) j.visible = false;
     for (const m of c.miras) m.visible = false;
     c.rebate = false; c.anelAviso.visible = false; c.estrelas.visible = false;
+    if (c.marca) c.marca.visible = false;
     if (c.g.userData.escudo) { c.g.userData.escudo.visible = false; c.g.userData.rastro.visible = false; }
     tocar.explosao(8);
   }
@@ -1950,6 +1971,333 @@ function criarBicho(x, z, classe) {
   drones.push(d);
   return d;
 }
+// ---------------------------------------------------------------- fase 6: Pé-Grande, bolas de neve, pontas de gelo e o Gigante das Lanternas
+let bolasNeve = [], estalactites = [];
+let _gBolaNeve = null, _mBolaNeve = null;
+function malhaBolaNeve() {
+  if (!_gBolaNeve) { _gBolaNeve = new THREE.SphereGeometry(0.55, 10, 8); _mBolaNeve = new THREE.MeshLambertMaterial({ color: 0xf4f8ff, emissive: 0x39485c }); }
+  return new THREE.Mesh(_gBolaNeve, _mBolaNeve);
+}
+function limparNeve() { for (const b of bolasNeve) { cena.remove(b.m); cena.remove(b.marca); } bolasNeve = []; }
+function limparTelaFase6() {
+  const a = $('clarao'), b = $('geada'); if (a) a.style.opacity = 0; if (b) b.style.opacity = 0;
+  if (chefe && chefe.clarao) chefe.clarao = 0;
+}
+// claridade das lanternas do chefe e neve na beira da tela (quando a bola de neve acerta): as duas sobem e descem devagar
+function atualizarTelaFase6(dt) {
+  if (jog.frio > 0) jog.frio = Math.max(0, jog.frio - dt);
+  const g = $('geada'); if (g) g.style.opacity = (Math.min(1, jog.frio / 0.7) * 0.85).toFixed(3);
+  if (chefe && chefe.marca) { const el = $('clarao'); if (el) el.style.opacity = (Math.max(0, chefe.clarao) * (fase.chefeDados.clarao ?? 0.6)).toFixed(3); }
+}
+
+// Pé-Grande: gigante de pelo branco. Anda devagar, para a uns 13 m e joga bolas de neve (o círculo azul no chão mostra onde
+// a bola vai cair). De perto levanta os dois braços e dá um pisão; depois fica cansado. Se o jogador perde a vida, ele volta
+// inteiro para o lugar dele.
+function criarPeGrande(x, z) {
+  const ini = fase.inimigos;
+  const cfg = fase.yeti || { energia: ini.energia * 30, velocidade: 2.7, dano: Math.round(ini.dano * 1.35), raioBola: 2.3, intervalo: 3.3 };
+  const g = criarYeti();
+  _pt.x = x; _pt.z = z; mundo.limitar(_pt, 1.5);
+  const anel = criarMarcaSoco(5.6, 0x2a9cff, 0x8fd6ff); g.add(anel);            // aviso do pisão, em volta dele
+  const bola = malhaBolaNeve(); bola.visible = false; g.userData.mao.add(bola);      // a bola que ele junta na mão
+  const d = {
+    tipo: 'drone', classe: 'yeti', chao: true, bicho: true, yeti: true, raio: 1.3, g, pos: new THREE.Vector3(_pt.x, 2.6, _pt.z), energia: cfg.energia, max: cfg.energia, cfg,
+    origX: x, origZ: z, estado: 'vindo', t: 0, tTotal: 1, vel: new THREE.Vector3(), flash: 0, ativo: true, bob: 0, espera: 1.4, yaw: 0, passo: 0, lanc: 0, anel, bola,
+    curva: 0, bD: 0.12, bE: 0.12, cD: 0.3, cE: 0.3, quarto: 4,
+    esf: [{ dy: -1.5, r: 0.85 }, { dy: 0.3, r: 1.3 }, { dy: 1.75, r: 0.7 }],
+  };
+  g.position.set(d.pos.x, 0, d.pos.z);
+  d.yaw = Math.atan2(-(jog.pos.x - d.pos.x), -(jog.pos.z - d.pos.z)); g.rotation.y = d.yaw;
+  cena.add(g); sombra(g); g.traverse(n => { if (n.userData.semSombra) n.castShadow = false; }); criarBlob(g, 1.9);
+  drones.push(d);
+  return d;
+}
+function lancarBolaNeve(d, alvo) {
+  const cfg = d.cfg, u = d.g.userData, noT = jog.noTanque;
+  d.g.updateMatrixWorld(true);
+  const p0 = u.mao.getWorldPosition(new THREE.Vector3());
+  const dist = Math.hypot(alvo.x - p0.x, alvo.z - p0.z);
+  const T = THREE.MathUtils.clamp(dist / 15, 1.05, 2.0);
+  // uma bola vai quase onde o jogador está, a seguinte vai mais à frente do caminho dele: quem olha o círculo e sai, escapa das duas
+  const guia = d.lanc++ % 2 ? 0.7 : 0.25, vx = noT ? 0 : jog.vx, vz = noT ? 0 : jog.vz;
+  _pt.x = alvo.x + vx * T * guia; _pt.z = alvo.z + vz * T * guia; mundo.limitar(_pt, 0.5);
+  const m = malhaBolaNeve(); m.position.copy(p0); m.castShadow = true; cena.add(m);
+  const marca = criarMarcaSoco(cfg.raioBola, 0x2a9cff, 0x8fd6ff); marca.position.set(_pt.x, 0.14, _pt.z); marca.visible = true; cena.add(marca);
+  bolasNeve.push({ m, marca, x0: p0.x, y0: p0.y, z0: p0.z, tx: _pt.x, tz: _pt.z, t: 0, T, h: 2.5 + dist * 0.16, raio: cfg.raioBola, dano: cfg.dano });
+  tocar.lancar(dist);
+}
+function atualizarBolasNeve(dt) {
+  if (!bolasNeve.length) return;
+  for (const b of bolasNeve) {
+    b.t += dt;
+    const k = Math.min(1, b.t / b.T);
+    b.m.position.set(b.x0 + (b.tx - b.x0) * k, b.y0 * (1 - k) + 0.5 * k + b.h * 4 * k * (1 - k), b.z0 + (b.tz - b.z0) * k);
+    b.m.rotation.x += dt * 5;
+    b.marca.userData.disco.material.opacity = 0.16 + 0.3 * k;
+    if (k < 1) continue;
+    b.fim = true; cena.remove(b.m); cena.remove(b.marca);
+    const noT = jog.noTanque, ax = noT ? tanque.pos.x : jog.pos.x, az = noT ? tanque.pos.z : jog.pos.z;
+    const dj = Math.hypot(ax - b.tx, az - b.tz), longe = Math.hypot(jog.pos.x - b.tx, jog.pos.z - b.tz);
+    for (let i = 0; i < 9; i++) mundo.soltarChama(b.tx + Math.cos(i * 0.7) * b.raio * 0.6, 0.4, b.tz + Math.sin(i * 0.7) * b.raio * 0.6, 1.6, 0.9, 'neve');
+    soltarFaiscas(tmpV.set(b.tx, 0.6, b.tz), 10, 0xeaf4ff, 5, 0.3);
+    tocar.ploc(longe); tocar.impacto();
+    if (estado === 'jogando' && dj < b.raio + (noT ? 1.4 : 0)) {
+      if (noT) danoTanque(b.dano * 1.2);
+      else if (!(jog.protecao > 0)) { danoJogador(b.dano); jog.frio = 2.2; dica('A bola de neve deixa você mais lento por um instante. Olhe o círculo azul e saia de dentro!', 6, 'frio'); }
+      jog.tremor = Math.max(jog.tremor, 0.3);
+    }
+  }
+  bolasNeve = bolasNeve.filter(b => !b.fim);
+}
+function atualizarPeGrande(d, dt, alvo, dx, dz, dist) {
+  const u = d.g.userData, cfg = d.cfg, agora = performance.now() * 0.001, noT = jog.noTanque;
+  let andou = 0, bD = 0.12, bE = 0.12, cD = 0.3, cE = 0.3, curva = 0, piscar = false, anel = false, kPose = 6;
+  const mover = (mx, mz, v) => {
+    _pt.x = d.pos.x + mx * v * dt; _pt.z = d.pos.z + mz * v * dt; mundo.limitar(_pt, 1.5);
+    andou = Math.hypot(_pt.x - d.pos.x, _pt.z - d.pos.z) / Math.max(dt, 1e-4); d.pos.x = _pt.x; d.pos.z = _pt.z;
+  };
+  const naCaverna = mundo.noTunel(alvo.x, alvo.z);                  // dentro da caverna a bola não chega: ele vai até a boca e espera
+  if (d.estado === 'recuando') d.estado = 'vindo';
+  if (d.estado === 'vindo') {
+    d.espera -= dt;
+    if ((dist > 13 || naCaverna) && dist > 4 && dist < 60 && !mundo.noTunel(d.pos.x + dx / dist * 3, d.pos.z + dz / dist * 3)) mover(dx / dist, dz / dist, cfg.velocidade);
+    if (d.espera <= 0) {
+      if (dist < 5.4) { d.estado = 'erguendo'; d.t = d.tTotal = 1.1; tocar.rugido(dist); }
+      else if (dist < 48 && !naCaverna) { d.estado = 'pegando'; d.t = d.tTotal = 0.8; }
+      else d.espera = 0.5;
+    }
+  } else if (d.estado === 'pegando') {
+    // abaixa e junta neve na mão direita: a bola cresce
+    const k = 1 - d.t / d.tTotal; curva = 0.78; bD = 0.3; cD = 0.1; bE = 0.2; kPose = 7;
+    d.bola.visible = k > 0.35; d.bola.scale.setScalar(0.25 + 0.75 * Math.max(0, (k - 0.35) / 0.65));
+    if (d.t <= 0) { d.estado = 'armando'; d.t = d.tTotal = 0.7; tocar.rosnado(dist); }
+  } else if (d.estado === 'armando') {
+    // levanta o braço com a bola e os olhos piscam: é o aviso
+    curva = -0.14; bD = 2.85; cD = 0.5; bE = 0.6; piscar = true; kPose = 9;
+    if (d.t <= 0) { d.bola.visible = false; lancarBolaNeve(d, alvo); d.estado = 'soltando'; d.t = 0.5; }
+  } else if (d.estado === 'soltando') {
+    curva = 0.3; bD = 1.0; cD = 0.1; kPose = 16;
+    if (d.t <= 0) { d.estado = 'vindo'; d.espera = Math.max(0.6, cfg.intervalo * (0.85 + Math.random() * 0.3) - 2.0); }
+  } else if (d.estado === 'erguendo') {
+    // de perto: levanta os dois braços e dá um pisão. O círculo azul em volta dele mostra até onde pega.
+    curva = -0.16; bD = bE = 2.8; cD = cE = 0.35; piscar = true; anel = true; kPose = 8;
+    if (d.t <= 0) {
+      const alcance = 5.6 + (noT ? 1.6 : 0);
+      if (dist < alcance) { if (noT) danoTanque(cfg.dano * 1.9); else danoJogador(cfg.dano * 1.6); }
+      jog.tremor = Math.max(jog.tremor, 0.5 / (1 + dist / 9)); tocar.pisada(dist); tocar.impacto();
+      for (let i = 0; i < 12; i++) mundo.soltarChama(d.pos.x + Math.cos(i * 0.52) * 3.6, 0.3, d.pos.z + Math.sin(i * 0.52) * 3.6, 2, 1.0, 'neve');
+      d.estado = 'cansado'; d.t = 2.3;
+    }
+  } else if (d.estado === 'cansado') {
+    curva = 0.5; bD = bE = 0.9; cD = cE = 0.15; kPose = 14;
+    if (d.t <= 0) { d.estado = 'vindo'; d.espera = 0.9; }
+  }
+  if (d.estado !== 'pegando' && d.estado !== 'armando') d.bola.visible = false;
+  // ninguém atravessa o Pé-Grande: quem encosta é empurrado para fora
+  if (!noT && dist < 2.3 && estado === 'jogando') { _pt.x = d.pos.x + dx / dist * 2.3; _pt.z = d.pos.z + dz / dist * 2.3; mundo.limitar(_pt, 0.5); jog.pos.x = _pt.x; jog.pos.z = _pt.z; }
+  // gasta muita bala: a cada quarto da energia que ele perde, caem dois caixotinhos de munição do lado do jogador
+  const quarto = Math.ceil(4 * Math.max(0, d.energia) / d.max);
+  if (quarto < d.quarto) { d.quarto = quarto; const k = Math.min(0.6, 4 / dist); criarDrop(d.pos.x + dx * k - dz / dist * 0.8, d.pos.z + dz * k + dx / dist * 0.8); criarDrop(d.pos.x + dx * k + dz / dist * 0.8, d.pos.z + dz * k - dx / dist * 0.8); aviso('Caiu munição!', 1.2, true); }
+  // olhos azuis: piscam branco no aviso; apagam um pouco quando está cansado
+  if (d.flash > 0) { d.flash -= dt; u.luzMat.color.set(0xffffff); }
+  else if (piscar) u.luzMat.color.set(Math.sin(agora * 30) > 0 ? 0xffffff : u.corLuz);
+  else if (d.estado === 'cansado') u.luzMat.color.set(0x2a5a78);
+  else u.luzMat.color.set(u.corLuz);
+  // corpo: passos pesados, tronco que dobra, braços e cotovelos na pose do momento
+  const k = Math.min(1, dt * kPose);
+  d.passo += andou * dt * 0.95;
+  const sw = andou > 0.3 ? Math.sin(d.passo) * 0.42 : 0;
+  d.curva += (curva - d.curva) * k; d.bD += (bD - d.bD) * k; d.bE += (bE - d.bE) * k; d.cD += (cD - d.cD) * k; d.cE += (cE - d.cE) * k;
+  u.tronco.rotation.x = -d.curva; u.tronco.rotation.z = sw * 0.06;
+  u.bracos[1].q.rotation.x = d.bD + d.curva * (d.estado === 'pegando' ? 1 : 0.5) - sw * 0.5; u.bracos[1].j.rotation.x = d.cD;
+  u.bracos[0].q.rotation.x = d.bE + d.curva * 0.5 + sw * 0.5; u.bracos[0].j.rotation.x = d.cE;
+  u.bracos[0].q.rotation.z = -0.1; u.bracos[1].q.rotation.z = 0.1;
+  u.pernas[0].q.rotation.x = sw; u.pernas[0].j.rotation.x = -Math.max(0, -sw) * 0.9;
+  u.pernas[1].q.rotation.x = -sw; u.pernas[1].j.rotation.x = -Math.max(0, sw) * 0.9;
+  u.fig.position.y = andou > 0.3 ? Math.abs(Math.cos(d.passo)) * 0.07 : 0;
+  d.anel.visible = anel; if (anel) d.anel.userData.disco.material.opacity = 0.14 + 0.3 * (1 - d.t / d.tTotal);
+  d.g.position.set(d.pos.x, 0, d.pos.z);
+  d.yaw += volta(Math.atan2(-dx, -dz) - d.yaw) * Math.min(1, dt * (d.estado === 'cansado' ? 0.6 : 3));
+  d.g.rotation.y = d.yaw;
+  // barra de energia em cima da cabeça, virada para a câmera
+  u.barra.rotation.y = Math.atan2(camera.position.x - d.pos.x, camera.position.z - d.pos.z) - d.yaw;
+  const e = Math.max(0, d.energia / d.max); u.cheio.scale.x = Math.max(0.001, e); u.cheio.position.x = -(1 - e) * 1.1;
+}
+
+// Pontas de gelo do teto da caverna: quando alguém chega perto, a ponta treme (aparece o círculo azul no chão) e cai.
+function distTrecho(px, pz, T) {
+  const sx = T.bx - T.ax, sz = T.bz - T.az, L2 = sx * sx + sz * sz || 1;
+  const t = Math.max(0, Math.min(1, ((px - T.ax) * sx + (pz - T.az) * sz) / L2));
+  return Math.hypot(px - T.ax - sx * t, pz - T.az - sz * t);
+}
+function criarEstalactites() {
+  estalactites = [];
+  const lista = D.estalactites || [];
+  if (!lista.length) return;
+  const geo = new THREE.ConeGeometry(0.46, 2.4, 7), mGelo = new THREE.MeshLambertMaterial({ color: 0xd8f0ff, emissive: 0x1d4c6c });
+  for (const e of lista) {
+    let teto = 0;
+    for (const T of mundo.tuneis) { const dd = distTrecho(e.x, e.z, T), R = T.r + 0.45; if (dd < R) teto = Math.max(teto, Math.sqrt(R * R - dd * dd)); }
+    if (!teto) teto = 5;
+    const m = new THREE.Mesh(geo, mGelo); m.rotation.x = Math.PI; m.position.set(e.x, teto - 1.1, e.z); mundo.objetos.add(m);
+    const marca = criarMarcaSoco(1.7, 0x2a9cff, 0x8fd6ff); marca.position.set(e.x, 0.14, e.z); mundo.objetos.add(marca);
+    estalactites.push({ x: e.x, z: e.z, m, marca, y0: teto - 1.1, estado: 'presa', t: 0, vy: 0 });
+  }
+}
+function atualizarEstalactites(dt) {
+  if (!estalactites.length || estado !== 'jogando') return;
+  const noT = jog.noTanque, ax = noT ? tanque.pos.x : jog.pos.x, az = noT ? tanque.pos.z : jog.pos.z;
+  for (const e of estalactites) {
+    if (e.estado === 'caiu') continue;
+    const dj = Math.hypot(ax - e.x, az - e.z);
+    if (e.estado === 'presa') {
+      if (dj < 8.6) {                                 // treme quando alguém vem chegando: quem segue reto sem desviar chega embaixo bem na hora da queda
+        e.estado = 'tremendo'; e.t = 0.95; e.marca.visible = true; tocar.madeira(dj); tocar.metal(dj);
+        dica('Cuidado com as pontas de gelo do teto! Quando aparecer o círculo azul, não passe por baixo.', 6, 'estalactite');
+      }
+    } else if (e.estado === 'tremendo') {
+      e.t -= dt; e.m.position.x = e.x + Math.sin(e.t * 46) * 0.05; e.m.rotation.z = Math.sin(e.t * 38) * 0.04;
+      e.marca.userData.disco.material.opacity = 0.16 + 0.3 * (1 - Math.max(0, e.t) / 0.95);
+      if (e.t <= 0) { e.estado = 'caindo'; e.vy = 0; e.m.position.x = e.x; e.m.rotation.z = 0; }
+    } else if (e.estado === 'caindo') {
+      e.vy -= 32 * dt; e.m.position.y += e.vy * dt;
+      if (e.m.position.y <= 1.2) {
+        e.estado = 'caiu'; e.m.visible = false; e.marca.visible = false;
+        soltarFaiscas(tmpV.set(e.x, 0.7, e.z), 12, 0xcfeeff, 6, 0.28);
+        for (let i = 0; i < 5; i++) mundo.soltarChama(e.x + Math.cos(i * 1.3) * 0.8, 0.3, e.z + Math.sin(i * 1.3) * 0.8, 1.2, 0.7, 'neve');
+        tocar.ploc(dj); tocar.impacto();
+        const dano = (fase.estalactite && fase.estalactite.dano) || 12;
+        // no tanque a ponta de gelo só arranha
+        if (dj < 1.7 + (noT ? 0.8 : 0)) { if (noT) danoTanque(dano * 0.4); else danoJogador(dano); jog.tremor = Math.max(jog.tremor, 0.25); }
+      }
+    }
+  }
+}
+
+// Chefe da fase 6, Gigante das Lanternas. Anda devagar atrás do jogador; as lanternas acendem aos poucos (aviso) e soltam
+// uma claridade suave que atrapalha a visão por um instante: sobe e desce devagar, nunca pisca e nunca deixa a tela toda
+// branca. Quem olha para o lado ou fica atrás de uma pedra quase não é atrapalhado. Só depois que a claridade passa ele
+// levanta o punho: o círculo vermelho mostra onde o soco vai cair e fica parado tempo bastante para sair de dentro.
+// Depois do soco o punho fica preso no chão: é a hora de atirar. Na segunda etapa ele é mais rápido e dá dois socos.
+function logicaLanternas(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist) {
+  const u = c.g.userData, cd = fase.chefeDados, e2 = c.fase2, noT = jog.noTanque, agora = performance.now() * 0.001, R = cd.alcanceSoco;
+  const foraDaArena = !naArena && Math.hypot(jog.pos.x - A.x, jog.pos.z - A.z) > A.r + 1;
+  // pose: braço do soco, o outro braço, inclinação do tronco (negativo = para a frente), quanto ajoelha e força das lanternas
+  let passo = 0, luz = 0.14, soco = 0.1, livre = 0.1, tron = 0, aj = 0, kPose = 6, claraoAlvo = 0;
+  u.chiado.offset.set(Math.random(), Math.random());
+  c.estrelas.visible = c.estado === 'tonto'; if (c.estrelas.visible) c.estrelas.rotation.y += dt * 5;
+  const olhar = (px, pz, k) => { let dy = Math.atan2(-(px - c.pos.x), -(pz - c.pos.z)) - c.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); c.g.rotation.y += dy * Math.min(1, dt * k); };
+  const neve = fase.cenario.neve ? 'neve' : 'poeira';
+
+  if (c.estado === 'entrada') {
+    if (c.pos.y > 0) {
+      c.vy -= 30 * dt; c.pos.y += c.vy * dt;
+      if (c.pos.y <= 0) {
+        c.pos.y = 0; c.vy = 0; jog.tremor = Math.max(jog.tremor, 0.6); tocar.pisada(0); tocar.bracoCai();
+        for (let i = 0; i < 12; i++) mundo.soltarChama(c.pos.x + Math.cos(i * 0.52) * 2.6, 0.3, c.pos.z + Math.sin(i * 0.52) * 2.6, 2.2, 1.2, neve);
+      }
+    }
+    olhar(alvoX, alvoZ, 4);
+    if (c.t <= 0 && c.pos.y <= 0) { c.estado = 'andando'; c.t = 2.6; }
+  } else if (c.estado === 'andando') {
+    olhar(alvoX, alvoZ, 2.6);
+    if (dist > 9 && !foraDaArena) { const v = e2 ? 3.1 : 2.6, p = v * dt; c.pos.x += dx / dist * p; c.pos.z += dz / dist * p; passo = v; chefeNaArena(c, A); }
+    if (c.t <= 0) {
+      if (foraDaArena) c.t = 1;
+      else { c.estado = 'acendendo'; c.t = c.tTotal = e2 ? 1.0 : 1.3; c.socos = 0; tocar.aviso(); dica('As lanternas estão acendendo! Olhe para o lado ou fique atrás de uma pedra.', 5, 'luz'); }
+    }
+  } else if (c.estado === 'acendendo') {
+    // as lanternas acendem devagar: é o aviso, ainda não atrapalha a visão
+    olhar(alvoX, alvoZ, 4); luz = 0.14 + 0.6 * (1 - c.t / c.tTotal); livre = 0.45; soco = 0.45;
+    if (c.t <= 0) { c.estado = 'clarao'; c.t = c.tTotal = 1.9; }
+  } else if (c.estado === 'clarao') {
+    // claridade na tela: sobe em meio segundo, segura um pouco e desce em meio segundo
+    olhar(alvoX, alvoZ, 1.5); livre = 0.45; soco = 0.45;
+    const k = 1 - c.t / c.tTotal, env = k < 0.26 ? k / 0.26 : k > 0.74 ? Math.max(0, (1 - k) / 0.26) : 1;
+    luz = 0.74 + 0.26 * env;
+    // quem olha para o chefe recebe a luz em cheio; de lado ou de costas, bem menos; atrás de uma pedra, quase nada
+    const fx = -Math.sin(jog.yaw), fz = -Math.cos(jog.yaw), frente = (fx * -dx + fz * -dz) / dist;
+    let fator = 0.25 + 0.75 * THREE.MathUtils.smoothstep(frente, -0.1, 0.6);
+    if (abrigado(c.pos.x, c.pos.z, alvoX, alvoZ)) fator *= 0.2;
+    if (dist > 30) fator *= 0.7;
+    claraoAlvo = env * fator;
+    if (c.t <= 0) {
+      c.estado = 'armando'; c.t = c.tTotal = e2 ? 1.55 : 1.85; c.travou = false; tocar.aviso();
+      dica('Círculo vermelho: o soco vai cair aí. Saia de dentro!', 5, 'soco');
+    }
+  } else if (c.estado === 'armando') {
+    // punho levantado: o círculo segue o jogador só no começo e depois fica parado até o soco cair
+    soco = 2.75; livre = -0.35; tron = 0.12; luz = 0.4; kPose = 8;
+    const k = 1 - c.t / c.tTotal;
+    if (!c.travou) { c.socoX = alvoX; c.socoZ = alvoZ; if (k > 0.34) c.travou = true; }
+    c.marca.visible = true; c.marca.position.set(c.socoX, 0.14, c.socoZ); c.marca.userData.disco.material.opacity = 0.16 + 0.3 * k;
+    olhar(c.socoX, c.socoZ, 6);
+    // chega até o punho alcançar a marca (uns 3 m à frente dele)
+    const mx = c.socoX - c.pos.x, mz = c.socoZ - c.pos.z, md = Math.hypot(mx, mz) || 0.001;
+    if (md > 3.2) { const p = Math.min(md - 3.0, (e2 ? 7.5 : 6.5) * dt); c.pos.x += mx / md * p; c.pos.z += mz / md * p; passo = 3; chefeNaArena(c, A); }
+    else if (md < 2.6) { const p = Math.min(2.8 - md, 4 * dt); c.pos.x -= mx / md * p; c.pos.z -= mz / md * p; }
+    if (c.t <= 0) { c.estado = 'soco'; c.t = c.tTotal = 0.34; tocar.investida(); }
+  } else if (c.estado === 'soco') {
+    // ajoelha e desce o punho na marca
+    const k = 1 - c.t / c.tTotal; soco = 2.75 - 1.65 * k; livre = -0.35; tron = 0.12 - 0.82 * k; aj = k; kPose = 40; luz = 0.4;
+    c.marca.visible = true;
+    if (c.t <= 0) {
+      const dm = Math.hypot(alvoX - c.socoX, alvoZ - c.socoZ);
+      if (estado === 'jogando' && dm < R + (noT ? 1.6 : 0)) { if (noT) danoTanque(cd.dano * 1.3); else danoJogador(cd.dano); }
+      jog.tremor = Math.max(jog.tremor, 0.8 / (1 + dm / 10)); tocar.pisada(0); tocar.bracoCai(); tocar.impacto(); c.balanco = 1;
+      for (let i = 0; i < 14; i++) mundo.soltarChama(c.socoX + Math.cos(i * 0.45) * R * 0.7, 0.3, c.socoZ + Math.sin(i * 0.45) * R * 0.7, 2.2, 1.1, neve);
+      c.marca.visible = false; c.socos++;
+      if (e2 && c.socos < 2) { c.estado = 'armando'; c.t = c.tTotal = 1.5; c.travou = false; c.maoAlt = !c.maoAlt; tocar.aviso(); }
+      else { c.estado = 'tonto'; c.t = e2 ? 3.0 : 3.5; dica('O punho ficou preso no chão! Atire agora!', 4, 'tonto6'); }
+    }
+  } else if (c.estado === 'tonto') {
+    // punho preso no chão, lanternas quase apagadas: é a hora de atirar
+    soco = 1.1; livre = 0.3; tron = -0.7; aj = 1; luz = 0.03; kPose = 14;
+    if (c.t <= 0) { c.estado = 'levantando'; c.t = 0.9; }
+  } else if (c.estado === 'levantando') {
+    olhar(alvoX, alvoZ, 3); kPose = 4;
+    if (c.t <= 0) { c.estado = 'andando'; c.t = e2 ? 1.5 : 2.2; c.maoAlt = !c.maoAlt; }
+  }
+  if (c.estado !== 'armando' && c.estado !== 'soco') c.marca.visible = false;
+  // ninguém fica dentro do corpo dele: quem está colado é empurrado para fora (mais longe quando ele ajoelha no soco)
+  if (!noT && c.pos.y <= 0 && estado === 'jogando') {
+    const min = 3.4 + 1.6 * c.aj;
+    if (dist < min) { _pt.x = c.pos.x + dx / dist * min; _pt.z = c.pos.z + dz / dist * min; mundo.limitar(_pt, 0.5); jog.pos.x = _pt.x; jog.pos.z = _pt.z; }
+  }
+
+  // claridade na tela: sempre suavizada, para nunca dar tranco
+  c.clarao += (claraoAlvo - c.clarao) * Math.min(1, dt * 4.5);
+  if (c.clarao < 0.004) c.clarao = 0;
+
+  // corpo
+  c.andar = (c.andar || 0) + passo * dt * 1.1;
+  const k = Math.min(1, dt * kPose), sw = passo > 0 ? Math.sin(c.andar * 2) * 0.38 : 0;
+  c.aj += (aj - c.aj) * Math.min(1, dt * (aj > c.aj ? 22 : 3));
+  const bS = c.maoAlt ? u.bracoE : u.bracoD, bL = c.maoAlt ? u.bracoD : u.bracoE;
+  bS.rotation.x += (soco - bS.rotation.x) * k; bL.rotation.x += (livre - sw * 0.4 - bL.rotation.x) * k;
+  u.tronco.rotation.x += (tron - u.tronco.rotation.x) * Math.min(1, dt * (c.estado === 'soco' ? 30 : 5));
+  const kp = Math.min(1, dt * 10);
+  u.pernaE.rotation.x += (sw * (1 - c.aj) + 1.15 * c.aj - u.pernaE.rotation.x) * kp; u.pernaD.rotation.x += (-sw * (1 - c.aj) - 0.85 * c.aj - u.pernaD.rotation.x) * kp;
+  u.fig.position.y = -1.45 * c.aj + (passo > 0 ? Math.abs(Math.cos(c.andar * 2)) * 0.07 : 0);
+  if (passo > 0 && Math.sin(c.andar * 2) * Math.sin((c.andar - passo * dt * 1.1) * 2) < 0) { tocar.pisada(dist); jog.tremor = Math.max(jog.tremor, 0.1 / (1 + dist / 8)); }
+  // os quatro televisores balançam nas correntes
+  c.balanco = Math.max(0, c.balanco - dt * 0.7);
+  for (const tv of u.tvs) tv.p.rotation.x = Math.sin(agora * 2.1 + tv.fase) * (0.07 + 0.3 * c.balanco) + (passo > 0 ? Math.sin(c.andar * 2 + tv.fase) * 0.14 : 0) - u.tronco.rotation.x * 0.8;
+  // onde o tiro acerta acompanha o corpo quando ele ajoelha e curva para a frente
+  const th = -u.tronco.rotation.x, fxm = -Math.sin(c.g.rotation.y), fzm = -Math.cos(c.g.rotation.y), quadril = 2.755 - 1.45 * c.aj;
+  c.esf[0].dy = 1.6 - 0.8 * c.aj;
+  c.esf[1].dy = quadril + 2.14 * Math.cos(th); c.esf[1].dx = fxm * 2.14 * Math.sin(th); c.esf[1].dz = fzm * 2.14 * Math.sin(th);
+  c.esf[2].dy = quadril + 4.35 * Math.cos(th); c.esf[2].dx = fxm * 4.35 * Math.sin(th); c.esf[2].dz = fzm * 4.35 * Math.sin(th);
+  c.meio = c.esf[1].dy;
+  // lanternas: a cor do vidro, o halo e os fachos seguem a força da luz, sempre devagar (sem piscar)
+  c.luz += (luz - c.luz) * Math.min(1, dt * 3.2);
+  if (c.flash > 0) c.flash -= dt;
+  _corA.set(0x5a4a22); _corB.set(0xfff4c4); u.lenteMat.color.lerpColors(_corA, _corB, Math.min(1, c.luz + (c.flash > 0 ? 0.25 : 0)));
+  u.haloMat.opacity = c.luz * 0.5; u.fachoMat.opacity = c.luz * 0.13;
+  u.telaMat.color.set(c.estado === 'tonto' ? 0x6a5a3a : e2 ? 0xff9a40 : 0xffc860);
+}
+const _corA = new THREE.Color(), _corB = new THREE.Color();
+
 function atualizarBicho(d, dt, alvo, dx, dz, dist) {
   const u = d.g.userData, cfg = d.cfg, lobo = d.classe === 'lobo', corpo = lobo ? 0.6 : 1.05;
   const agora = performance.now() * 0.001;
@@ -2526,7 +2874,7 @@ function atualizarJogador(dt) {
     jog.yaw -= gx; jog.pitch = THREE.MathUtils.clamp(jog.pitch - gy, -1.2, 1.2);
     jog.balX = limite(jog.balX + gx * 0.5, 0.07); jog.balY = limite(jog.balY + gy * 0.5, 0.05);
     const fx = -Math.sin(jog.yaw), fz = -Math.cos(jog.yaw), rx = Math.cos(jog.yaw), rz = -Math.sin(jog.yaw);
-    const v = BASE.velocidadeJogador;
+    const v = BASE.velocidadeJogador * (jog.frio > 0 ? 0.62 : 1);      // coberto de neve: anda mais devagar por um instante
     // andar com peso: acelera e freia em vez de sair e parar de uma vez; de lado e de costas é um pouco mais lento
     const frente = mv.y * (mv.y < 0 ? 0.8 : 1), lado = mv.x * 0.9;
     const noGelo = mundo.noGelo(jog.pos.x, jog.pos.z);             // lago congelado: demora para pegar velocidade e para parar
@@ -2839,6 +3187,7 @@ function atualizar(dt) {
   atualizarFio(dt);
   atualizarProjeteis(dt);
   atualizarTirosInimigos(dt);
+  atualizarBolasNeve(dt); atualizarEstalactites(dt); atualizarTelaFase6(dt);
   mundo.atualizar(dt, jog.pos, camera.position);
   { const nt = mundo.noTunel(camera.position.x, camera.position.z); if (nt !== tunelAgora) { tunelAgora = nt; document.body.classList.toggle('noTunel', nt); } }
   if (clima) clima.atualizar(dt, camera.position, ((jog.noTanque ? tanque.pos.z : jog.pos.z) - D.inicio.z) / (D.entradaArena.z - D.inicio.z), mundo);
@@ -2916,6 +3265,7 @@ instalar.iniciar({ movel, podeRecarregar: () => estado === 'menu' || estado === 
 
 // ganchos para teste automático (não interferem no jogo)
 window.__cm = {
+  get estalactites() { return estalactites; }, get bolasNeve() { return bolasNeve; },
   get drops() { return drops.map(d => ({ x: d.g.position.x, z: d.g.position.z })); },
   get estado() { return estado; }, jog, entrada,
   get tanque() { return tanque; }, get aliado() { return aliado; }, get chefe() { return chefe; }, get clima() { return clima; }, irParaMenu,

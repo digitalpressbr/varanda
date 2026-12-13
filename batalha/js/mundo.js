@@ -265,7 +265,78 @@ export const DESENHO_FASE5 = {
     { gatilhoZ: -216, n: 2, x: -2, z: -237, soldados: 1, escudos: 1, atiradores: [11], ursos: 1 },
   ],
 };
-export const DESENHOS = { 1: DESENHO_FASE1, 2: DESENHO_FASE2, 3: DESENHO_FASE3, 4: DESENHO_FASE4, 5: DESENHO_FASE5 };
+// Fase 6 — "Vale do Pé-Grande": montanha de neve no fim da tarde. Depois da clareira do tanque o caminho entra numa
+// caverna de gelo comprida (com curva), onde pontas de gelo caem do teto. Na saída fica o vale do primeiro Pé-Grande;
+// depois vem a bifurcação (o raio derruba uma árvore), o lago congelado do segundo Pé-Grande e a arena.
+export const DESENHO_FASE6 = {
+  formas: [
+    c(0, 0, 8), s(0, 0, 5, -26, 4.4), c(6, -36, 12),                                                 // 1ª clareira (jipe capotado)
+    s(6, -36, -4, -60, 4.6), c(-4, -72, 12),                                                         // clareira do tanque
+    s(-4, -72, 0, -92, 4.8),
+    s(0, -92, 0, -116, 5), s(0, -116, 8, -140, 5), s(8, -140, 8, -152, 5),                           // caverna de gelo
+    c(8, -168, 18),                                                                                  // vale do Pé-Grande
+    s(8, -168, 0, -196, 4.6), c(0, -200, 8),
+    s(0, -200, -14, -216, 4.6), s(-14, -216, -14, -240, 4.6), s(-14, -240, 0, -256, 4.6),            // lado esquerdo
+    s(0, -200, 14, -216, 4.6), s(14, -216, 14, -240, 4.6), s(14, -240, 0, -256, 4.6),                // lado direito
+    c(0, -256, 9), s(0, -256, -3, -276, 4.8), c(-3, -290, 15),                                       // lago congelado (segundo Pé-Grande)
+    s(-3, -290, 0, -312, 5), s(0, -312, 0, -320, 5), c(0, -338, 25),
+  ],
+  inicio: { x: 0, z: 3 },
+  tanque: { x: -11, z: -76, rumo: 0 },
+  checkpoints: [{ x: 0, z: 3 }, { x: 5, z: -24 }, { x: -3, z: -58 }, { x: 0, z: -90 }, { x: 8, z: -153 }, { x: 1, z: -194 }, { x: 0, z: -254 }, { x: -2, z: -274 }, { x: -1, z: -308 }],
+  entradaArena: { x: 0, z: -314 },
+  // caverna de gelo em três trechos emendados (a boca de pedra só aparece na entrada e na saída)
+  tuneis: [
+    { ax: 0, az: -94, bx: 0, bz: -116.6, r: 5, gelo: true, semBocaB: true },
+    { ax: -0.2, az: -115.4, bx: 8.2, bz: -140.6, r: 5, gelo: true, semBocaA: true, semBocaB: true },
+    { ax: 8, az: -139.4, bx: 8, bz: -150, r: 5, gelo: true, semBocaA: true },
+  ],
+  // pontas de gelo que caem do teto da caverna quando alguém passa por baixo (espalhadas: sempre sobra lado para desviar)
+  estalactites: [
+    { x: -2, z: -99 }, { x: 2.2, z: -104 }, { x: -0.5, z: -109 }, { x: -2.5, z: -114 }, { x: 3.2, z: -120 },
+    { x: 1, z: -125 }, { x: 6.5, z: -130 }, { x: 4.5, z: -135 }, { x: 9.5, z: -141 }, { x: 6.3, z: -146 },
+  ],
+  arena: { x: 0, z: -338, r: 25 },
+  gelo: [{ x: -3, z: -290, r: 10.5 }],
+  bifurcacao: {
+    tipo: 'raio', gatilhoZ: -185,
+    arvores: [
+      { x: -12.54, z: -205.98, ang: 0.718, ramo: 'esquerdo' },
+      { x: 12.54, z: -205.98, ang: Math.PI - 0.718, ramo: 'direito' },
+    ],
+  },
+  arvoresDecorativas: [{ x: 10, z: -269, ang: 0, gatilhoZ: -257 }],
+  // árvores grossas (esconderijo dos atiradores): 0 e 1 na 1ª clareira, 2 e 3 na do tanque, 4 e 5 no vale, 6 e 7 nos lados, 8 e 9 no lago
+  arvoresGrossas: [
+    { x: -3, z: -32 }, { x: 13, z: -40 },
+    { x: -12, z: -68 }, { x: 4, z: -78 },
+    { x: 22, z: -160 }, { x: -6, z: -176 },
+    { x: -17, z: -228 }, { x: 17, z: -228 },
+    { x: -14, z: -284 }, { x: 9, z: -296 },
+  ],
+  jipes: [{ x: 9, z: -41, ang: 0.6 }, { x: 15, z: -173, ang: -0.4 }, { x: 11, z: -331, ang: 1.1 }],
+  // pedras grandes: duas no vale do Pé-Grande e quatro na arena (abrigo contra a luz das lanternas)
+  pedras: [{ x: 2, z: -161 }, { x: 13, z: -180 }, { x: -11, z: -327 }, { x: 12, z: -349 }, { x: -12, z: -350 }, { x: 0, z: -324 }].map((p, i) => ({ ...p, r: 1.7 + (i % 3) * 0.15 })),
+  caixas: [
+    { tipo: 'ak', x: 2, z: -9 }, { tipo: 'ak', x: 10, z: -34 }, { tipo: 'ak', x: 1, z: -45 }, { tipo: 'ak', x: -2, z: -62 }, { tipo: 'canhao', x: -8, z: -68 },
+    { tipo: 'ak', x: 2, z: -84 }, { tipo: 'ak', x: 0, z: -112 }, { tipo: 'ak', x: 7, z: -143 }, { tipo: 'ak', x: 3, z: -158 }, { tipo: 'canhao', x: 19, z: -166 }, { tipo: 'ak', x: 21, z: -176 }, { tipo: 'ak', x: -5, z: -167 },
+    { tipo: 'ak', x: 12, z: -183 }, { tipo: 'ak', x: 0, z: -198 }, { tipo: 'ak', x: -14, z: -221 }, { tipo: 'ak', x: 14, z: -221 },
+    { tipo: 'canhao', x: -13, z: -237 }, { tipo: 'canhao', x: 13, z: -237 }, { tipo: 'ak', x: 0, z: -255 }, { tipo: 'ak', x: -13, z: -280 },
+    { tipo: 'ak', x: 7, z: -299 }, { tipo: 'ak', x: 9, z: -282 }, { tipo: 'ak', x: -15, z: -297 }, { tipo: 'ak', x: -1, z: -306 }, { tipo: 'ak', x: -17, z: -332 }, { tipo: 'ak', x: 17, z: -334 }, { tipo: 'ak', x: -6, z: -356 },
+    { tipo: 'ak', x: 8, z: -320 }, { tipo: 'canhao', x: -15, z: -344 }, { tipo: 'canhao', x: 16, z: -346 },
+  ],
+  // "yetis" = Pé-Grande; "semExtra" = a onda não ganha os voadores a mais da fase (na caverna e nas lutas com o Pé-Grande)
+  ondas: [
+    { gatilhoZ: -14, n: 1, x: 6, z: -38, soldados: 1, atiradores: [0], lobos: 1 },
+    { gatilhoZ: -48, n: 1, x: -4, z: -72, escudos: 1, atiradores: [2], ursos: 1 },
+    { gatilhoZ: -98, n: 0, semExtra: true, x: 3, z: -124, lobos: 2 },
+    { gatilhoZ: -147, n: 2, semExtra: true, x: 8, z: -170, yetis: 1, atiradores: [4] },
+    { gatilhoZ: -204, n: 1, x: 0, z: -230, soldados: 1, atiradores: [6, 7], lobos: 1, ursos: 1 },
+    { gatilhoZ: -262, n: 1, semExtra: true, x: -3, z: -288, yetis: 1, escudos: 1, lobos: 1, atiradores: [9] },
+    { gatilhoZ: -300, n: 1, x: 0, z: -312, soldados: 1, escudos: 1 },
+  ],
+};
+export const DESENHOS = { 1: DESENHO_FASE1, 2: DESENHO_FASE2, 3: DESENHO_FASE3, 4: DESENHO_FASE4, 5: DESENHO_FASE5, 6: DESENHO_FASE6 };
 
 function pontoNoSegmento(px, pz, f, out) {
   const dx = f.bx - f.ax, dz = f.bz - f.az;
@@ -873,15 +944,15 @@ export function criarMundo(cena, fase, qualidade) {
     const dxT = T.bx - T.ax, dzT = T.bz - T.az, L = Math.hypot(dxT, dzT), R = T.r + 0.45;
     const g = new THREE.Group(); g.position.set((T.ax + T.bx) / 2, 0, (T.az + T.bz) / 2); g.rotation.y = Math.atan2(dxT, dzT);     // o túnel corre no eixo z do grupo
     const tAb = tPedra.clone(); tAb.wrapS = tAb.wrapT = THREE.RepeatWrapping; tAb.repeat.set(5, Math.max(2, Math.round(L / 3.5))); tAb.needsUpdate = true;
-    const gAb = new THREE.CylinderGeometry(R, R, L, 18, 1, true, Math.PI / 2, Math.PI); gAb.rotateX(Math.PI / 2);
-    const ab = new THREE.Mesh(gAb, new THREE.MeshLambertMaterial({ map: tAb, color: 0x77736c, side: THREE.DoubleSide }));
+    const gAb = new THREE.CylinderGeometry(R, R, L + (T.gelo ? 2.6 : 0), 18, 1, true, Math.PI / 2, Math.PI); gAb.rotateX(Math.PI / 2);      // na caverna os trechos se sobrepõem, para não abrir fresta na curva
+    const ab = new THREE.Mesh(gAb, new THREE.MeshLambertMaterial({ map: tAb, color: T.gelo ? 0x8fbfe6 : 0x77736c, emissive: T.gelo ? 0x0c2238 : 0x000000, side: THREE.DoubleSide }));
     ab.receiveShadow = true; g.add(ab);
     const mTopo = cen.neve ? mPedraGrande.clone() : mPedraGrande; if (cen.neve) mTopo.color.set(0xe6ecf2);
     const pedra = (x, y, z, sx, sy, sz, m, semente) => {
       const p = new THREE.Mesh(geoPedra(semente), m); p.position.set(x, y, z); p.scale.set(sx, sy, sz); p.rotation.y = semente * 1.3;
       p.castShadow = true; p.receiveShadow = true; g.add(p);
     };
-    const n = Math.max(3, Math.round(L / 2.7));
+    const n = Math.max(3, Math.round(L / (T.gelo ? 3.3 : 2.7)));
     for (let k = 0; k < n; k++) {                                   // o morro: pedras grandes dos dois lados e em cima
       const z = -L / 2 + (k + 0.5) * L / n, s0 = 11 + k * 3.1 + T.ax;
       pedra(-(R + 3.2), 1.2, z, 3.3, 5.2 + (k % 2) * 0.8, 3.4, mPedraGrande, s0);
@@ -892,8 +963,35 @@ export function criarMundo(cena, fase, qualidade) {
       pedra(R * 0.4, R + 1.3, z, 3.6, 1.9, 3.2, mTopo, s0 + 4.3);
     }
     for (const lado of [-1, 1]) for (let k = 0; k <= 8; k++) {       // boca do túnel: arco de pedras em volta da entrada
+      if (lado < 0 ? T.semBocaA : T.semBocaB) continue;
       const a = Math.PI * k / 8, rr = R + 1.25;
       pedra(Math.cos(a) * rr, Math.max(0.5, Math.sin(a) * rr), lado * (L / 2 + 0.1), 1.5, 2.0 + (k % 3) * 0.25, 1.3, k > 1 && k < 7 ? mTopo : mPedraGrande, 31 + k * 2.3 + lado);
+    }
+    if (T.gelo) {
+      // caverna de gelo: no lugar dos arcos e das lâmpadas, cristais azuis acesos nas paredes e pontas de gelo no teto
+      const mCristal = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, fog: false });
+      const mHaloG = new THREE.MeshBasicMaterial({ color: 0x6fcfff, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+      const gCristal = new THREE.OctahedronGeometry(0.22), gHaloG = new THREE.SphereGeometry(0.75, 8, 6);
+      const nC = Math.max(2, Math.round(L / 4.2));
+      for (let k = 0; k < nC; k++) {
+        const z = -L / 2 + (k + 0.5) * L / nC, lado = k % 2 ? 1 : -1, a = 0.3 + ((k * 7) % 5) * 0.09;
+        for (let j = 0; j < 3; j++) {
+          const cr = new THREE.Mesh(gCristal, mCristal);
+          cr.position.set(lado * Math.cos(a) * (R - 0.25) - lado * j * 0.12, Math.sin(a) * (R - 0.25) + (j - 1) * 0.32, z + (j - 1) * 0.3);
+          cr.scale.set(0.6, 1.5 + j * 0.5, 0.6); cr.rotation.set(0.3 * (j - 1), k, lado * (0.5 + j * 0.2)); g.add(cr);
+        }
+        const halo = new THREE.Mesh(gHaloG, mHaloG); halo.position.set(lado * Math.cos(a) * (R - 0.4), Math.sin(a) * (R - 0.4), z); g.add(halo);
+      }
+      const nP = Math.round(L * 1.4), gPonta = new THREE.ConeGeometry(0.16, 1, 6);
+      const pontas = new THREE.InstancedMesh(gPonta, new THREE.MeshLambertMaterial({ color: 0xcfeaff, emissive: 0x12324a }), nP);
+      const M = new THREE.Matrix4(), Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0)), P = new THREE.Vector3(), S = new THREE.Vector3();
+      for (let k = 0; k < nP; k++) {
+        const a = Math.PI * (0.22 + 0.56 * rnd()), comp = 0.45 + rnd() * 1.1, z = -L / 2 + rnd() * L;
+        P.set(Math.cos(a) * (R - 0.1), Math.sin(a) * (R - 0.1) - comp / 2, z); S.set(0.7 + rnd() * 0.9, comp, 0.7 + rnd() * 0.9);
+        M.compose(P, Q, S); pontas.setMatrixAt(k, M);
+      }
+      pontas.instanceMatrix.needsUpdate = true; g.add(pontas);
+      mundo.objetos.add(g); continue;
     }
     const mArco = new THREE.MeshStandardMaterial({ color: 0x5b4a3c, metalness: 0.55, roughness: 0.6 });
     const mLamp = new THREE.MeshBasicMaterial({ color: 0xffd38a, fog: false });

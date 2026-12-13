@@ -331,3 +331,93 @@ function montar(G) {
 }
 export function criarLoboRobo(neve) { return montar(geosLobo(neve)); }
 export function criarUrsoRobo(neve) { return montar(geosUrso(neve)); }
+
+// ---------------- PÉ-GRANDE (monstro das neves): gigante de 4,8 m, em pé, coberto de pelo branco comprido, com o rosto,
+// as mãos e os pés de pele azul-acinzentada, braços compridos e olhos azuis acesos. Pega neve do chão e joga bolas.
+function geosYeti() {
+  if (cache.yeti) return cache.yeti;
+  const W = 0xffffff, S = 0xd3dceb, B = 0xffffff, F = 0x55647c, F2 = 0x3c475a, PR = 0x161a22, DEN = 0xe9e4d4;
+  const ref = [0, 0, -1];
+  // tronco e cabeça numa pele só, de baixo para cima (a frente é o lado "de cima" de cada anel)
+  const tronco = pele([
+    { p: [0, 1.72, 0.05], rx: 0.1, c: S },
+    { p: [0, 1.9, 0.05], rx: 0.74, ryT: 0.52, ryB: 0.56, cT: W, cL: S, cB: S },
+    { p: [0, 2.3, 0.02], rx: 0.88, ryT: 0.66, ryB: 0.62, cT: B, cL: W, cB: S },                // barriga
+    { p: [0, 2.8, 0], rx: 0.98, ryT: 0.68, ryB: 0.64, cT: B, cL: W, cB: S },
+    { p: [0, 3.3, -0.04], rx: 1.12, ryT: 0.72, ryB: 0.68, cT: W, cL: W, cB: S },               // peito
+    { p: [0, 3.68, -0.06], rx: 1.15, ryT: 0.64, ryB: 0.68, cT: W, cL: W, cB: S },              // ombros
+    { p: [0, 3.95, -0.1], rx: 0.74, ryT: 0.52, ryB: 0.58, cT: W, cL: W, cB: S },               // pescoço grosso
+    { p: [0, 4.15, -0.16], rx: 0.52, ryT: 0.5, ryB: 0.48, cT: F, cL: W, cB: W },               // queixo e boca
+    { p: [0, 4.4, -0.18], rx: 0.52, ryT: 0.52, ryB: 0.5, cT: F, cL: W, cB: W },                // olhos
+    { p: [0, 4.62, -0.14], rx: 0.44, ryT: 0.42, ryB: 0.44, cT: W, cL: W, cB: W },              // testa
+    { p: [0, 4.78, -0.1], rx: 0.22, ryT: 0.22, ryB: 0.22, c: W },
+    { p: [0, 4.83, -0.1], rx: 0.02, c: W },
+  ], { seg: 16, ref, semente: 41, dens: 1.5 });
+  const esf = (r, s = 10) => new THREE.SphereGeometry(r, s, Math.max(6, s * 0.75 | 0));
+  const cone = (r, h, s = 6) => new THREE.ConeGeometry(r, h, s);
+  const duras = [
+    peca(esf(0.3), F2, [0, 4.3, -0.55], [0, 0, 0], [1.25, 0.55, 0.6]),                           // sobrancelha pesada
+    peca(esf(0.13), F2, [0, 4.26, -0.69], [0, 0, 0], [1.2, 0.8, 0.7]),                           // nariz chato
+    peca(esf(0.22), PR, [0, 4.07, -0.6], [0, 0, 0], [1.25, 0.5, 0.55]),                          // boca aberta
+  ];
+  for (const x of [-0.17, 0.17]) duras.push(peca(cone(0.045, 0.16, 5), DEN, [x, 4.04, -0.69], [0, 0, 0]));          // presas de baixo
+  for (const x of [-0.09, 0.09]) duras.push(peca(cone(0.035, 0.11, 5), DEN, [x, 4.13, -0.7], [Math.PI, 0, 0]));     // dentes de cima
+  const Q = [0, 2.0, 0], menosQ = [-Q[0], -Q[1], -Q[2]];
+  const corpo = mover(unir([tronco, ...duras]), menosQ), pelo = mover(pelagem([tronco], 0.1, 1.06), menosQ);
+  const luz = mover(unir([peca(esf(0.075), 0xffffff, [0.2, 4.36, -0.66]), peca(esf(0.075), 0xffffff, [-0.2, 4.36, -0.66])]), menosQ);
+  const parte = (peleG, extra, alt) => ({ pele: unir([peleG, ...extra]), pelo: pelagem([peleG], alt, 1.06) });
+  // braço: bem comprido, com mão grande de pele azul-acinzentada
+  const bCima = pele([
+    { p: [0, 0.22, 0], rx: 0.2, ry: 0.2, c: W }, { p: [0, 0.05, 0], rx: 0.4, ry: 0.42, c: W }, { p: [0, -0.5, 0], rx: 0.38, ry: 0.4, cT: W, cL: W, cB: S },
+    { p: [0, -1.1, 0], rx: 0.33, ry: 0.34, cT: W, cL: W, cB: S }, { p: [0, -1.3, 0], rx: 0.1, c: S },
+  ], { seg: 10, ref, semente: 43, dens: 1.5 });
+  const bBaixo = pele([
+    { p: [0, 0.12, 0], rx: 0.3, ry: 0.3, c: W }, { p: [0, -0.4, -0.02], rx: 0.36, ry: 0.36, c: W }, { p: [0, -0.95, -0.04], rx: 0.3, ry: 0.3, cT: W, cL: W, cB: S },
+    { p: [0, -1.2, -0.05], rx: 0.24, ry: 0.24, c: F }, { p: [0, -1.45, -0.08], rx: 0.3, ry: 0.22, c: F }, { p: [0, -1.68, -0.12], rx: 0.26, ry: 0.18, c: F2 }, { p: [0, -1.76, -0.13], rx: 0.04, c: F2 },
+  ], { seg: 10, ref, semente: 45, dens: 1.5 });
+  const dedos = [-0.17, 0, 0.17].map(x => peca(new THREE.CapsuleGeometry(0.075, 0.2, 3, 6), F2, [x, -1.82, -0.18], [0.5, 0, 0]));
+  // perna: coxa grossa, canela e o pé enorme
+  const pCima = pele([
+    { p: [0, 0.2, 0], rx: 0.3, ry: 0.34, c: W }, { p: [0, 0, 0], rx: 0.46, ry: 0.5, c: W }, { p: [0, -0.5, -0.02], rx: 0.42, ry: 0.46, cT: W, cL: W, cB: S },
+    { p: [0, -0.95, -0.04], rx: 0.34, ry: 0.36, c: W }, { p: [0, -1.1, -0.04], rx: 0.1, c: S },
+  ], { seg: 10, ref, semente: 47, dens: 1.5 });
+  const pBaixo = pele([
+    { p: [0, 0.12, 0], rx: 0.3, ry: 0.32, c: W }, { p: [0, -0.35, 0.03], rx: 0.34, ry: 0.36, c: W }, { p: [0, -0.75, 0.04], rx: 0.29, ry: 0.3, cT: W, cL: W, cB: S }, { p: [0, -0.9, 0.03], rx: 0.1, c: S },
+  ], { seg: 10, ref, semente: 49, dens: 1.5 });
+  const pe = pele([                                                   // o pé vai do calcanhar para a ponta (para -z)
+    { p: [0, -0.86, 0.36], rx: 0.04, c: F2 }, { p: [0, -0.86, 0.3], rx: 0.24, ryT: 0.2, ryB: 0.17, c: F }, { p: [0, -0.84, 0], rx: 0.3, ryT: 0.26, ryB: 0.19, c: F },
+    { p: [0, -0.9, -0.4], rx: 0.36, ryT: 0.17, ryB: 0.13, c: F }, { p: [0, -0.93, -0.72], rx: 0.4, ryT: 0.13, ryB: 0.1, c: F }, { p: [0, -0.94, -0.84], rx: 0.05, c: F2 },
+  ], { seg: 10, semente: 51 });
+  const dedosPe = [-0.26, -0.09, 0.09, 0.26].map(x => peca(esf(0.1, 8), F2, [x, -0.93, -0.84], [0, 0, 0], [1, 0.8, 1.3]));
+  return cache.yeti = {
+    quadril: Q, corpo, pelo, luz, corLuz: 0x6fdcff,
+    braco: { cima: parte(bCima, [], 0.09), baixo: { pele: unir([bBaixo, ...dedos]), pelo: pelagem([bBaixo], 0.07, 1.06) }, cotovelo: [0, -1.25, 0] },
+    perna: { cima: parte(pCima, [], 0.09), baixo: { pele: unir([pBaixo, pe, ...dedosPe]), pelo: pelagem([pBaixo], 0.08, 1.06) }, joelho: [0, -1.05, 0] },
+  };
+}
+export function criarYeti() {
+  texturas();
+  const G = geosYeti();
+  const g = new THREE.Group(), f = new THREE.Group(); g.add(f);
+  const pelo = (geo) => { const m = new THREE.Mesh(geo, _mPelo); m.userData.semSombra = true; return m; };
+  const tronco = new THREE.Group(); tronco.position.set(...G.quadril); f.add(tronco);       // tronco, cabeça e braços dobram em volta do quadril
+  tronco.add(new THREE.Mesh(G.corpo, _mPele), pelo(G.pelo));
+  const luzMat = new THREE.MeshBasicMaterial({ color: G.corLuz, fog: false });
+  tronco.add(new THREE.Mesh(G.luz, luzMat));
+  const membro = (M, junta, pai, x, y, z) => {
+    const q = new THREE.Group(), j = new THREE.Group();
+    q.add(new THREE.Mesh(M.cima.pele, _mPele), pelo(M.cima.pelo));
+    j.position.set(...junta); j.add(new THREE.Mesh(M.baixo.pele, _mPele), pelo(M.baixo.pelo)); q.add(j);
+    q.position.set(x, y, z); pai.add(q); return { q, j, lado: Math.sign(x) };
+  };
+  const bracos = [membro(G.braco, G.braco.cotovelo, tronco, -1.22, 1.62, -0.05), membro(G.braco, G.braco.cotovelo, tronco, 1.22, 1.62, -0.05)];
+  const pernas = [membro(G.perna, G.perna.joelho, f, -0.5, 2.0, 0.02), membro(G.perna, G.perna.joelho, f, 0.5, 2.0, 0.02)];
+  const mao = new THREE.Object3D(); mao.position.set(0, -1.75, -0.3); bracos[1].j.add(mao);           // onde a bola de neve fica na mão direita
+  // barra de energia em cima da cabeça (some quando ele cai)
+  const barra = new THREE.Group(); barra.position.y = 5.5;
+  const fundo = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.26), new THREE.MeshBasicMaterial({ color: 0x10141c, fog: false, transparent: true, opacity: 0.8, depthWrite: false }));
+  const cheio = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.17), new THREE.MeshBasicMaterial({ color: 0x6fdcff, fog: false })); cheio.position.z = 0.01;
+  barra.add(fundo, cheio); g.add(barra);
+  g.userData = { fig: f, tronco, bracos, pernas, mao, luzMat, corLuz: G.corLuz, barra, cheio };
+  return g;
+}
