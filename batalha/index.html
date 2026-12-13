@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1d2a1a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Batalha na Floresta</title>
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="img/icone-192.png">
+<link rel="apple-touch-icon" href="img/icone-192.png">
+<meta name="apple-mobile-web-app-title" content="Batalha na Floresta">
+<link rel="stylesheet" href="css/jogo.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="tela"></canvas>
+
+<!-- HUD da partida -->
+<div id="hud" class="oculto">
+  <div id="vinheta"></div>
+  <div id="molduraTanque" class="oculto"></div>
+  <div id="painelEsq">
+    <div id="hudFase">FASE 1</div>
+    <div id="hudVidas"></div>
+    <div class="linhaBarra"><span class="rot">ENERGIA</span><div class="barra" id="barraEnergia"><i></i></div><span id="txtEnergia" class="num">100</span></div>
+    <div class="linhaBarra" id="linhaTanque"><span class="rot">TANQUE</span><div class="barra tanque" id="barraTanque"><i></i></div><span id="txtTanque" class="num">200</span></div>
+    <div id="hudMelhorias" class="oculto"></div>
+  </div>
+  <div id="painelDir">
+    <div id="placar"><span class="rot2">PONTOS</span><b id="txtPontos">0</b><span id="txtTempo">0:00</span></div>
+    <div id="hudRank"></div>
+    <div id="municao">
+      <div id="munAK" class="mun"><i class="bala"></i><span class="rot2">AK-47</span><b id="txtAK">60</b></div>
+      <div id="munCanhao" class="mun"><i class="bala can"></i><span class="rot2">CANHÃO</span><b id="txtCanhao">6</b></div>
+    </div>
+  </div>
+  <div id="chefe" class="oculto"><div id="nomeChefe">CHEFE</div><div class="barra chefe" id="barraChefe"><i></i></div></div>
+  <div id="dica" class="oculto"></div>
+  <div id="aviso" class="oculto"></div>
+  <div id="mira"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="danoTela"></div>
+  <div id="ofuscar"></div>
+</div>
+
+<!-- controles por toque -->
+<div id="controles" class="oculto">
+  <div id="zonaJoy"></div>
+  <div id="zonaOlhar"></div>
+  <div id="base"><div id="pino"></div></div>
+  <button id="btPausa" class="bt" aria-label="Pausar">II</button>
+  <button id="btTanque" class="bt oculto">ENTRAR</button>
+  <button id="btAtirarE" class="bt" aria-label="Atirar com a mão esquerda">TIRO</button>
+  <button id="btGolpe" class="bt">GOLPE</button>
+  <button id="btAtirar" class="bt">ATIRAR</button>
+</div>
+
+<!-- telas -->
+<!-- ranking: o painel aparece na escolha do jogador e no menu; nas outras telas fica a faixa do canto -->
+<div id="painelRank" class="oculto">
+  <div class="rkTitulo">&#127942; RANKING</div>
+  <div id="rkLista"></div>
+  <button id="btRanking">ver todos</button>
+</div>
+<div id="chipRank" class="oculto"></div>
+
+<div id="telaInicio" class="tela">
+  <button id="btAtualizar">&#8635; Atualizar</button>
+  <p id="avisoAtualizar" class="oculto"></p>
+  <div class="caixaTela">
+    <h1>Batalha<small>na Floresta</small></h1>
+    <div class="botoes">
+      <button id="btJogar" class="grande">Jogar</button>
+      <button id="btContinuar" class="grande">Continuar</button>
+      <button id="btSom">Som e ajustes</button>
+      <button id="btSair">Sair do jogo</button>
+    </div>
+    <p class="pequena jogadorAtual">Jogador: <b id="txtJogador"></b><span id="txtPontosJogador"></span> <button id="btTrocarJogador">trocar</button></p>
+    <p id="dicaInicio" class="pequena"></p>
+  </div>
+  <div class="assinatura"><img src="img/digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</div>
+</div>
+
+<div id="telaFases" class="tela oculto">
+  <div class="caixaTela larga">
+    <h2>Escolha a fase</h2>
+    <div id="melhoriasAtuais" class="pequena"></div>
+    <div id="listaFases"></div>
+    <div class="botoes linha">
+      <button id="btNova" class="perigo">Nova partida</button>
+      <button id="btVoltarFases">Voltar</button>
+    </div>
+  </div>
+</div>
+
+<div id="telaSom" class="tela oculto">
+  <div class="caixaTela">
+    <h2>Som e ajustes</h2>
+    <div class="botoes">
+      <button id="btSomLiga">Som: ligado</button>
+      <label class="volume">Volume <input id="volSom" type="range" min="0" max="100" value="80"></label>
+      <label class="volume">Velocidade da mira <input id="volMira" type="range" min="50" max="200" value="100"></label>
+      <button id="btTiroAuto">Tiro automático da AK: desligado</button>
+      <button id="btGraficos">Gráficos: automático</button>
+      <p class="pequena">O tiro automático vale só para a AK-47. O canhão do tanque dispara só no botão.<br>No modo automático, o jogo ajusta os gráficos ao aparelho. Se travar, escolha "leve".</p>
+      <button id="btVoltarSom" class="grande">Voltar</button>
+    </div>
+  </div>
+</div>
+
+<div id="telaPausa" class="tela oculto">
+  <div class="caixaTela">
+    <h2>Pausa</h2>
+    <div class="botoes">
+      <button id="btRetomar" class="grande">Retomar</button>
+      <button id="btReiniciar">Reiniciar a fase</button>
+      <button id="btSomPausa">Som e ajustes</button>
+      <button id="btMenu">Voltar ao menu</button>
+      <button id="btSairPausa" class="perigo">Sair do jogo</button>
+    </div>
+  </div>
+</div>
+
+<div id="telaPontos" class="tela oculto">
+  <div class="caixaTela larga">
+    <h2 id="ptsTitulo">Fase vencida!</h2>
+    <div id="ptsEstrelas"></div>
+    <table id="ptsLinhas"></table>
+    <div id="ptsTotal">0 pontos</div>
+    <p id="ptsRecorde" class="pequena"></p>
+    <p id="ptsRanking" class="pequena"></p>
+    <p class="pequena">Quem termina mais rápido, erra menos tiros e perde menos vidas faz mais pontos.</p>
+    <div class="botoes"><button id="btPtsSeguir" class="grande">Escolher a melhoria</button></div>
+  </div>
+</div>
+
+<div id="telaMelhoria" class="tela oculto">
+  <div class="caixaTela larga">
+    <h2>Escolha UMA melhoria</h2>
+    <div id="cartasMelhoria"></div>
+    <p class="pequena">A melhoria já vale na próxima fase e se soma às outras. Se repetir esta fase, você pode trocar a escolha.</p>
+  </div>
+</div>
+
+<div id="telaProxima" class="tela oculto">
+  <div class="caixaTela">
+    <h2 id="proxTitulo">Fase 2</h2>
+    <p id="proxTexto"></p>
+    <div class="botoes">
+      <button id="btProxJogar" class="grande">Jogar</button>
+      <button id="btProxRepetir">Repetir a fase</button>
+      <button id="btProxMenu">Menu</button>
+    </div>
+  </div>
+  <div class="assinatura"><img src="img/digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</div>
+</div>
+
+<div id="telaRanking" class="tela oculto">
+  <div class="caixaTela larga">
+    <h2>&#127942; Ranking</h2>
+    <p id="rkAviso" class="pequena"></p>
+    <div id="rkTodos"></div>
+    <div class="botoes"><button id="btVoltarRanking" class="grande">Voltar</button></div>
+  </div>
+</div>
+
+<div id="telaNome" class="tela oculto">
+  <div class="caixaTela">
+    <h2 id="tituloNome">Quem vai jogar?</h2>
+    <p id="tituloJogadores" class="pequena oculto">Toque no seu jogador para continuar de onde parou:</p>
+    <div id="listaJogadores"></div>
+    <p id="tituloNovo" class="pequena oculto">Jogador novo:</p>
+    <div class="linhaNome">
+      <input id="campoNome" type="text" maxlength="14" placeholder="Nome novo" autocomplete="off" autocapitalize="words" enterkeyhint="go">
+      <button id="btEntrarNome">Entrar</button>
+    </div>
+    <p id="erroNome" class="pequena"></p>
+    <p id="obsNome" class="pequena">O jogo fica salvo neste aparelho. O nome aparece no ranking e não pode ser igual ao de outro jogador.</p>
+    <div class="botoes"><button id="btVoltarNome" class="oculto">Voltar</button><button id="btOutrosJogos" class="oculto">Voltar para os jogos</button></div>
+  </div>
+  <div class="assinatura"><img src="img/digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</div>
+</div>
+
+<div id="telaSair" class="tela oculto">
+  <div class="caixaTela">
+    <h2 id="txtSair">Jogo salvo!</h2>
+    <p class="pequena">Na próxima vez, toque em Continuar para voltar de onde parou.</p>
+    <div class="botoes"><button id="btVoltarSair" class="grande">Voltar ao jogo</button></div>
+  </div>
+  <div class="assinatura"><img src="img/digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</div>
+</div>
+
+<div id="telaGirar" class="tela oculto">
+  <div class="caixaTela">
+    <div class="celular"></div>
+    <h2>Vire o aparelho para jogar</h2>
+    <p class="pequena">O jogo funciona com o aparelho deitado.</p>
+  </div>
+</div>
+
+<div id="telaCarregando" class="tela">
+  <div class="caixaTela">
+    <h2>Carregando a floresta…</h2>
+    <p id="erroCarregar" class="pequena"></p>
+  </div>
+  <div class="assinatura"><img src="img/digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</div>
+</div>
+
+<div id="versao"></div>
+
+<script type="module" src="js/jogo.js"></script>
+<script>
+  // aviso caso o navegador seja antigo demais para módulos
+  setTimeout(function () { if (!window.__cmIniciado) { var e = document.getElementById('erroCarregar'); if (e) e.textContent = 'Se a tela ficar parada aqui, atualize o navegador do aparelho.'; } }, 8000);
+</script>
+</body>
+</html>
