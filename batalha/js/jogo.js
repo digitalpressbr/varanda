@@ -1,6 +1,6 @@
 // Batalha na Floresta — laço principal, jogador, tanque, aliado, inimigos, chefe e telas.
 import * as THREE from 'three';
-import { BASE, FASES, MELHORIAS, VERSAO, PONTOS, TEMPORADA, REINICIO, dificuldadeDaFase, municaoDaFase, pontosDoTempo, pontosDaPontaria, estrelasDe } from './config.js';
+import { BASE, FASES, MELHORIAS, VERSAO, PONTOS, TEMPORADA, REINICIO, MUDOU, dificuldadeDaFase, municaoDaFase, pontosDoTempo, pontosDaPontaria, estrelasDe } from './config.js';
 import * as salvar from './salvar.js';
 import * as som from './som.js';
 import { tocar } from './som.js';
@@ -27,7 +27,7 @@ $('versao').textContent = 'v' + VERSAO;
 
 let dados = salvar.carregar();
 const foiReiniciado = salvar.conferirReinicio(dados, REINICIO);      // reinício geral: todo mundo escolhe o nome de novo
-salvar.conferirTemporada(dados, TEMPORADA);
+salvar.conferirTemporada(dados, TEMPORADA, MUDOU);
 som.configurar(dados.som);
 
 // ---------------------------------------------------------------- renderização
@@ -580,7 +580,7 @@ function linhaRanking(l, classe, comFases) {
   const d = document.createElement('div'); d.className = 'rkLinha ' + classe;
   const p = document.createElement('span'), n = document.createElement('span'), v = document.createElement('span');
   p.className = 'p'; n.className = 'n'; v.className = 'v';
-  p.textContent = l.pos === 1 ? '\u{1F451}' : l.pos + 'º'; n.textContent = l.nome; v.textContent = milhar(l.pontos);
+  p.textContent = l.pos === 1 && l.pontos > 0 ? '\u{1F451}' : l.pos + 'º'; n.textContent = l.nome; v.textContent = milhar(l.pontos);
   d.append(p, n);
   if (comFases) { const f = document.createElement('span'); f.className = 'f'; f.textContent = l.fases + (l.fases === 1 ? ' fase' : ' fases'); d.append(f); }
   d.append(v);
@@ -681,6 +681,7 @@ async function sincronizarRanking(forcar = false) {
     if (forcar || Date.now() - rankBuscadoEm > 60000) {
       const lista = await rank.ver();
       if (lista) { rankBuscadoEm = Date.now(); dados.base.rankCache = { lista, quando: Date.now(), nomes: dados.base.rankCache.nomes || [] }; salvar.gravar(dados); }
+      else rankBuscadoEm = Date.now() + 240000;       // o servidor não respondeu: só tenta de novo daqui a 5 minutos
     }
     desenharRanking(); textoRankingNaTelaDePontos();
   } finally { sincronizando = false; }
@@ -698,6 +699,11 @@ let telaAntesDoRanking = 'telaInicio';
 $('btRanking').onclick = () => { tocar.clique(); telaAntesDoRanking = $('telaNome').classList.contains('oculto') ? 'telaInicio' : 'telaNome'; mostrarTela('telaRanking'); $('rkAviso').textContent = navigator.onLine ? 'Soma da melhor pontuação de cada fase.' : 'Sem internet: esta é a última lista que chegou.'; desenharRanking(); sincronizarRanking(); };
 $('btVoltarRanking').onclick = () => { tocar.clique(); mostrarTela(telaAntesDoRanking); desenharRanking(); };
 window.addEventListener('online', () => sincronizarRanking(true));
+// Ranking sempre em dia: fora da partida, a lista é buscada de novo a cada minuto e quando o jogo volta para a frente.
+// (Durante a partida não busca, para não dar tranco; ao vencer a fase os pontos sobem e a lista vem na hora.)
+function manterRankingEmDia() { if (document.visibilityState === 'visible' && estado !== 'jogando' && Date.now() - rankBuscadoEm > 60000) sincronizarRanking(); }
+setInterval(manterRankingEmDia, 20000);
+document.addEventListener('visibilitychange', manterRankingEmDia);
 $('btTrocarJogador').onclick = () => { tocar.clique(); abrirNomes(); };
 $('btVoltarNome').onclick = () => { tocar.clique(); if (visaoNome !== raizNome) { verNome(raizNome); return; } trocaDeNome = null; irParaMenu(); };
 $('btOutrosJogos').onclick = () => { tocar.clique(); voltarParaOsJogos(); };
@@ -1032,6 +1038,9 @@ function causarDano(a, v, ponto, fonte) {
       if (fonte === 'jogador') { tocar.rebate(a.pos.distanceTo(camera.position)); dica('O tiro não passa pelo escudo! Atire quando ele baixar o escudo para atirar, ou chegue perto e use o GOLPE.', 6, 'escudoTiro'); }
       return;
     }
+    // quem tirou a energia: o ponto só vale para o jogador se foi ele (tiro, golpe ou tanque) quem fez a maior parte
+    const tirou = Math.min(v, Math.max(0, a.energia));
+    if (fonte === 'aliado') a.danoAliado = (a.danoAliado || 0) + tirou; else a.danoJog = (a.danoJog || 0) + tirou;
     a.energia -= v; a.flash = 0.1;
     if (a.energia <= 0) destruirDrone(a, true, fonte);
   } else danoChefe(v, fonte, ponto);
@@ -1143,11 +1152,15 @@ function destruirDrone(d, comPremio, fonte) {
   d.g.visible = false; cena.remove(d.g);
   if (!comPremio) return;
   if (d.ajuda) { if (Math.random() < MUN.chanceDrop) criarDrop(d.pos.x, d.pos.z); return; }
-  placar.robos++;
-  // derrubar na mão vale mais; o aliado derrubar vale menos; soldado e atirador escondido valem mais que o voador
+  // robô que o aliado derrubou não conta para o jogador (nem ponto, nem na contagem); só deixa a munição cair.
+  // Se o jogador já tinha tirado mais energia que o aliado e o aliado só deu o último tiro, o robô é do jogador.
+  const doAliado = fonte === 'aliado' && (d.danoJog || 0) < (d.danoAliado || 0);
+  if (fonte === 'aliado' && !doAliado) fonte = 'jogador';
+  if (!doAliado) placar.robos++;
+  // derrubar na mão vale mais; soldado e atirador escondido valem mais que o voador
   const base = d.bicho ? PONTOS[d.classe] : d.classe === 'atirador' ? PONTOS.atirador : d.classe === 'escudeiro' ? PONTOS.escudeiro : d.classe === 'soldado' ? PONTOS.soldado : PONTOS.robo;
   const pts = fonte === 'golpe' ? base + (PONTOS.roboGolpe - PONTOS.robo) : fonte === 'aliado' ? PONTOS.roboAliado : base;
-  somarPontos(pts); aviso('+' + pts, 0.7, true);
+  if (pts > 0) { somarPontos(pts); aviso('+' + pts, 0.7, true); }
   if (d.classe === 'yeti') { for (let i = 0; i < 4; i++) criarDrop(d.pos.x + Math.cos(i * 1.57) * 1.5, d.pos.z + Math.sin(i * 1.57) * 1.5); aviso('Pé-Grande derrubado!', 1.6, true); }      // devolve mais quatro caixotinhos quando cai
   else if (d.classe === 'urso') { criarDrop(d.pos.x - 0.9, d.pos.z); criarDrop(d.pos.x + 0.9, d.pos.z); criarDrop(d.pos.x, d.pos.z + 0.9); criarDrop(d.pos.x, d.pos.z - 0.9); }      // o urso gasta muita bala: sempre devolve quatro caixotinhos
   else if (d.classe === 'lobo') { criarDrop(d.pos.x - 0.5, d.pos.z); criarDrop(d.pos.x + 0.5, d.pos.z); }      // o lobo devolve dois
@@ -3087,10 +3100,10 @@ function vitoria() {
 function contaDaFase() {
   const pontaria = placar.tiros > 0 ? Math.round(Math.min(1, placar.acertos / placar.tiros) * 100) : 0;
   const linhas = [
-    ['Robôs derrubados', String(placar.robos), placar.pontos],
+    ['Inimigos que você derrubou', String(placar.robos), placar.pontos],
     ['Chefe vencido', fase.chefe, PONTOS.chefe + PONTOS.chefePorFase * (numFase - 1)],
     ['Vidas que sobraram', jog.vidas + ' de ' + BASE.vidasPorFase, jog.vidas * PONTOS.vida],
-    ['Pontaria', pontaria + '% dos tiros', pontosDaPontaria(placar.tiros, placar.acertos)],
+    ['Munição bem usada', pontaria + '% dos ' + placar.tiros + ' tiros no alvo', pontosDaPontaria(placar.tiros, placar.acertos)],
     ['Tempo', relogio(placar.tempo), pontosDoTempo(placar.tempo, fase.tempoAlvo || 420)],
   ];
   const total = linhas.reduce((t, l) => t + l[2], 0);

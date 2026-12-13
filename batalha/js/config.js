@@ -3,7 +3,7 @@
 // "implementada: false" = fase planejada, ainda em construção.
 // "referencia" = imagem de consulta em Jogos\cameraman-referencias (fora do jogo; ver docs/referencias-visuais.md).
 
-export const VERSAO = '0.21.0';
+export const VERSAO = '0.22.0';
 
 export const BASE = {
   energiaJogador: 100,
@@ -63,6 +63,9 @@ export const TEMPORADA = 6;
 // Reinício geral: quando este número sobe, os jogadores guardados em cada aparelho são apagados e cada um escolhe o nome de novo
 // (o som e os ajustes ficam). Sobe junto com a limpeza da tabela do ranking no servidor.
 export const REINICIO = 3;
+// Fases que ficaram mais difíceis em cada temporada: só os recordes DELAS deixam de valer; os das outras fases continuam
+// no ranking. Temporada que não está na lista zera todas as fases.
+export const MUDOU = { 4: [2, 3, 4, 5], 5: [5], 6: [2, 3, 4, 5] };
 
 // Dificuldade: a cada fase as ondas de robôs ficam maiores, chegam de mais lados e ganham reforço.
 export function dificuldadeDaFase(n) {
@@ -76,7 +79,7 @@ export function dificuldadeDaFase(n) {
   };
 }
 export const PONTOS = {
-  robo: 100, roboGolpe: 150, roboAliado: 40,   // robô derrubado com tiro / com o golpe de perto / pelo aliado
+  robo: 100, roboGolpe: 150, roboAliado: 0,    // robô derrubado com tiro / com o golpe de perto / pelo aliado (não vale ponto)
   soldado: 150, atirador: 200, escudeiro: 200, // soldado-robô a pé / atirador escondido atrás da árvore / robô de escudo
   lobo: 200, urso: 700, yeti: 1200,                        // lobo-robô (corre e pula) / urso-robô (aguenta muito tiro e investe)
   chefe: 1000, chefePorFase: 250,

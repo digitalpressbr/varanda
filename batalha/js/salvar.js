@@ -147,7 +147,13 @@ export function conferirReinicio(d, numero) {
   return tinha;
 }
 
-export function conferirTemporada(d, temporada) {
+// fases cujos recordes caem entre duas temporadas · null = todas
+export function fasesQueMudaram(de, ate, lista) {
+  const caem = new Set();
+  for (let t = de + 1; t <= ate; t++) { const m = lista && lista[t]; if (!Array.isArray(m)) return null; for (const f of m) caem.add(String(f)); }
+  return caem;
+}
+export function conferirTemporada(d, temporada, mudou_ = null) {
   let mudou = false;
   temporadaAtual = temporada;
   // Conserto (13/12/2026): jogador criado depois do último reinício nascia marcado como temporada 1 e perdia os
@@ -156,7 +162,15 @@ export function conferirTemporada(d, temporada) {
     if (temporada === 3 && (d.base.reinicio || 0) >= 3) for (const n in d.base.perfis) { if ((d.base.perfis[n].temporada || 1) < 3) { d.base.perfis[n].temporada = 3; mudou = true; } }
     d.base.temporadaCerta = true; mudou = true;
   }
-  for (const n in d.base.perfis) { const p = d.base.perfis[n]; if ((p.temporada || 1) < temporada) { p.recordes = {}; p.enviado = 0; p.temporada = temporada; mudou = true; } }
+  // só caem os recordes das fases que ficaram mais difíceis desde a temporada em que o jogador estava
+  for (const n in d.base.perfis) {
+    const p = d.base.perfis[n];
+    if ((p.temporada || 1) >= temporada) continue;
+    const caem = fasesQueMudaram(p.temporada || 1, temporada, mudou_);
+    if (!caem) p.recordes = {};
+    else { const rec = { ...(p.recordes || {}) }; for (const f of caem) delete rec[f]; p.recordes = rec; }
+    p.enviado = 0; p.temporada = temporada; mudou = true;
+  }
   if (mudou) gravar(d);
 }
 
