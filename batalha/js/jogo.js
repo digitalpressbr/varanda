@@ -440,8 +440,8 @@ function abrirNomes(trocar = null, aoAbrir = false) {
   const rk = dados.base.rankCache.lista || [];
   $('tituloNome').textContent = trocar ? 'Escolha outro nome' : 'Quem vai jogar?';
   $('obsNome').textContent = trocar
-    ? `Já existe outro jogador chamado ${trocar} no ranking. Escolha outro nome. Suas fases e seus pontos continuam com você.`
-    : (foiReiniciado && !js.length ? 'O ranking recomeçou do zero! Escolha o seu nome para jogar. ' : 'O jogo fica salvo neste aparelho. ') + 'O nome aparece no ranking e não pode ser igual ao de outro jogador.';
+    ? `Já existe um jogador chamado ${trocar} no ranking. Se é você, toque em "Sou eu". Se não é, escolha outro nome: suas fases e seus pontos continuam com você.`
+    : (foiReiniciado && !js.length ? 'O ranking recomeçou do zero! Escolha o seu nome para jogar. ' : '') + 'Seu jogo fica salvo no seu nome. Já joga em outro aparelho? Escreva o mesmo nome para continuar de onde parou.';
   $('tituloJogadores').classList.toggle('oculto', !js.length);
   for (const j of js) {
     // cartão do jogador: letra do nome, fase, pontos e a posição no ranking
@@ -459,6 +459,7 @@ function abrirNomes(trocar = null, aoAbrir = false) {
   }
   $('tituloNovo').classList.toggle('oculto', !js.length);
   $('campoNome').value = ''; $('erroNome').textContent = '';
+  oferecerSouEu(trocar);
   $('btVoltarNome').classList.toggle('oculto', !dados.atual || escolhendoAoAbrir);
   $('btVoltarNome').textContent = trocar ? 'Agora não' : 'Voltar';
   $('btOutrosJogos').classList.toggle('oculto', !NA_VARANDA || !$('btVoltarNome').classList.contains('oculto'));
@@ -477,7 +478,7 @@ $('btEntrarNome').onclick = async () => {
   conferindoNome = true; erro.textContent = 'Conferindo o nome...'; $('btEntrarNome').disabled = true;
   const r = await rank.cadastrar(nome, dados.base.dono);
   conferindoNome = false; $('btEntrarNome').disabled = false;
-  if (r === 'existe') { erro.textContent = `Já existe um jogador chamado ${nome}. Escolha outro nome.`; tocar.semMunicao(); return; }
+  if (r === 'existe') { erro.textContent = `Já existe um jogador chamado ${nome}. É você? Se não for, escolha outro nome.`; oferecerSouEu(nome); return; }
   if (r === 'invalido') { erro.textContent = 'Esse nome não pode ser usado. Escolha outro.'; return; }
   if (trocaDeNome) {
     if (r !== 'ok') { erro.textContent = 'Sem internet. Troque o nome quando a conexão voltar.'; return; }
@@ -490,6 +491,43 @@ $('btEntrarNome').onclick = async () => {
   if (r !== 'ok') avisoMenu('Sem internet: seu nome entra no ranking quando a conexão voltar.');
 };
 $('campoNome').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('btEntrarNome').click(); } });
+$('campoNome').addEventListener('input', () => { if (!trocaDeNome && nomeParaAssumir) { oferecerSouEu(null); $('erroNome').textContent = ''; } });
+
+// "Sou eu": o nome já existe no ranking (o jogador começou em outro aparelho). Ele entra com o mesmo nome aqui,
+// e as fases liberadas, as melhorias e os recordes vêm do servidor.
+let nomeParaAssumir = null;
+const progressoPuxado = {};
+function oferecerSouEu(nome) {
+  nomeParaAssumir = nome || null;
+  const b = $('btSouEu'); b.textContent = nome ? `Sou eu, entrar como ${nome}` : ''; b.classList.toggle('oculto', !nome);
+}
+$('btSouEu').onclick = async () => {
+  if (conferindoNome || !nomeParaAssumir) return;
+  const erro = $('erroNome'), pedido = nomeParaAssumir;
+  conferindoNome = true; erro.textContent = 'Buscando o seu jogo...'; $('btSouEu').disabled = true; $('btEntrarNome').disabled = true;
+  const s = await rank.entrar(pedido);
+  conferindoNome = false; $('btSouEu').disabled = false; $('btEntrarNome').disabled = false;
+  if (s === null) { erro.textContent = 'Sem internet. Tente de novo quando a conexão voltar.'; return; }
+  if (s === false) { erro.textContent = 'Esse nome ficou livre. Toque em Entrar.'; oferecerSouEu(null); $('campoNome').value = pedido; return; }
+  let alvo;
+  if (trocaDeNome) {
+    alvo = trocaDeNome;
+    if (alvo.toLowerCase() !== s.nome.toLowerCase()) {
+      if (!salvar.renomear(dados, alvo, s.nome)) { erro.textContent = `Já existe um jogador chamado ${s.nome} neste aparelho. Toque no cartão dele.`; return; }
+      alvo = s.nome;
+    }
+    dados.atual = alvo;
+  } else {
+    const jaTem = salvar.existente(dados, s.nome);
+    salvar.entrar(dados, jaTem || s.nome); alvo = dados.atual;
+  }
+  dados.dono = s.dono; dados.rank = 'ok'; dados.enviado = 0;
+  salvar.juntarProgresso(dados, alvo, s.progresso, REINICIO, TEMPORADA);
+  progressoPuxado[alvo] = true;
+  salvar.gravar(dados); trocaDeNome = null; rankAvisado = false; oferecerSouEu(null);
+  tocar.clique(); $('campoNome').blur(); irParaMenu();
+  avisoMenu(`Bem-vindo de volta, ${alvo}!`);
+};
 
 // ---------------- ranking online: o painel do menu mostra os primeiros e a posição do jogador; o 1º fica em destaque
 let rankOcupado = false, rankBuscadoEm = 0, rankPosicao = 0, rankAvisado = false;
@@ -556,13 +594,29 @@ async function sincronizarRanking(forcar = false) {
   if (sincronizando || !navigator.onLine) return;
   sincronizando = true;
   try {
-    const nome = dados.atual, dono = dados.base.dono;
+    const nome = dados.atual, dono = dados.dono || dados.base.dono;
     if (!nome) { /* primeira vez no aparelho: só busca a lista */ }
     else if (dados.rank !== 'ok') {
       const r = await rank.cadastrar(nome, dono);
       if (dados.atual !== nome) return;
       if (r === 'ok') { dados.rank = 'ok'; salvar.gravar(dados); }
       else if (r === 'existe') { dados.rank = 'ocupado'; salvar.gravar(dados); }
+    }
+    // progresso junto do nome: busca o do servidor ao entrar (outro aparelho pode ter avançado) e antes de subir o daqui
+    let progresso = null;
+    if (nome && dados.rank === 'ok') {
+      progresso = JSON.stringify(salvar.progressoDe(dados, REINICIO));
+      if (!progressoPuxado[nome] || progresso !== dados.guardado) {
+        const s = await rank.entrar(nome);
+        if (dados.atual !== nome) return;
+        if (s) {
+          progressoPuxado[nome] = true;
+          if (salvar.juntarProgresso(dados, nome, s.progresso, REINICIO, TEMPORADA)) {
+            progresso = JSON.stringify(salvar.progressoDe(dados, REINICIO));
+            if (estado === 'menu' && !$('telaInicio').classList.contains('oculto')) { $('btContinuar').disabled = !dados.jaJogou; const tp = salvar.totalPontos(dados); $('txtPontosJogador').textContent = tp ? ` · ${milhar(tp)} pontos` : ''; }
+          }
+        } else if (s === false) { dados.rank = 'pendente'; salvar.gravar(dados); }      // o nome saiu do ranking: cadastra de novo na próxima
+      }
     }
     if (!nome) { /* nada a enviar */ }
     else if (dados.rank === 'ocupado') {
@@ -574,6 +628,11 @@ async function sincronizarRanking(forcar = false) {
         if (dados.atual !== nome) return;
         if (pos > 0) { dados.enviado = total; salvar.gravar(dados); forcar = true; }
         else if (pos === -1) { dados.rank = 'ocupado'; salvar.gravar(dados); }
+      }
+      if (progressoPuxado[nome] && progresso && progresso !== dados.guardado) {
+        const ok = await rank.guardar(nome, dono, JSON.parse(progresso));
+        if (dados.atual !== nome) return;
+        if (ok) { dados.guardado = progresso; salvar.gravar(dados); }
       }
     }
     if (forcar || Date.now() - rankBuscadoEm > 60000) {

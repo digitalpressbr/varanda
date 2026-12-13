@@ -32,3 +32,13 @@ export async function ver() {
   try { const r = await chamar('bf_ver'); return Array.isArray(r) ? r.map(l => ({ pos: l.pos, nome: l.nome, pontos: l.pontos, fases: l.fases })) : null; }
   catch (e) { return null; }
 }
+// jogador que já tem esse nome: { nome, dono, pontos, fases, progresso } · false = o nome não existe · null = sem internet
+export async function entrar(nome) {
+  try { const r = await chamar('bf_entrar', { p_nome: nome }); return r && r.nome ? r : false; }
+  catch (e) { return null; }
+}
+// guarda junto do nome as fases liberadas, as melhorias e os recordes · true = guardou · null = sem internet
+export async function guardar(nome, dono, progresso) {
+  try { return (await chamar('bf_guardar', { p_nome: nome, p_dono: dono, p_progresso: progresso })) === true; }
+  catch (e) { return null; }
+}

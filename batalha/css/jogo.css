@@ -246,6 +246,9 @@ body.noTanque #btAtirarE { bottom: calc(var(--sa-b) + 46vh); }
 #btEntrarNome { padding: 1vh 2.4vw; border-radius: 12px; border: 2px solid rgba(255,255,255,0.6); background: linear-gradient(180deg, #ff8a3d, #d65516);
   box-shadow: 0 4px 0 #7a2a06; font-size: calc(var(--u) * 2.4); font-weight: 800; }
 #erroNome { color: #ffb4a0; min-height: 1.2em; }
+#btSouEu { display: block; margin: 0.4vh auto 1vh; padding: 1.2vh 2.6vw; border-radius: 12px; border: 2px solid #ffd54f; background: linear-gradient(180deg, #43a047, #2e7d32);
+  box-shadow: 0 4px 0 #14401a; color: #fff; font: inherit; font-size: calc(var(--u) * 2.4); font-weight: 800; }
+#btSouEu.oculto { display: none; }
 #telaInicio .botoes { gap: 1.1vh; }
 #telaInicio .botoes button { padding: 0.9vh 2vw; }
 #telaPausa .botoes { gap: 1.1vh; }

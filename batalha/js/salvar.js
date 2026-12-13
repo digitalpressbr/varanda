@@ -1,6 +1,7 @@
 // Progresso guardado no próprio aparelho (localStorage), um para cada jogador (nome).
 // Cada jogador tem: fases liberadas, melhorias escolhidas e a partida em andamento (até qual checkpoint chegou).
 const CHAVE = 'cameraman-floresta-v2', ANTIGA = 'cameraman-floresta-v1';
+let temporadaAtual = 1;       // temporada do ranking em vigor (chega em conferirTemporada); jogador novo já nasce nela
 
 function perfilNovo() {
   return {
@@ -11,7 +12,9 @@ function perfilNovo() {
     recordes: {},              // { "1": { pontos, tempo, estrelas } } melhor pontuação de cada fase
     rank: 'pendente',          // ranking online: 'pendente' (ainda não cadastrou) | 'ok' | 'ocupado' (o nome é de outro jogador)
     enviado: 0,                // total de pontos que já subiu para o ranking
-    temporada: 1,              // temporada do ranking em que os recordes foram feitos
+    temporada: temporadaAtual, // temporada do ranking em que os recordes foram feitos
+    dono: '',                  // código do nome no ranking quando o jogador veio de outro aparelho (vazio = o deste aparelho)
+    guardado: '',              // último progresso que subiu para o servidor (para não mandar de novo sem mudança)
   };
 }
 function basePadrao() {
@@ -24,6 +27,7 @@ function basePadrao() {
     dono: '',                  // código deste aparelho no ranking (sorteado uma vez): prova que o nome é daqui
     rankCache: { lista: [], quando: 0 },     // última lista do ranking que chegou (aparece mesmo sem internet)
     reinicio: 0,               // último reinício geral aplicado neste aparelho (ver REINICIO em config.js)
+    temporadaCerta: false,     // conserto de 13/12/2026 já aplicado (ver conferirTemporada)
   };
 }
 
@@ -58,7 +62,7 @@ export function carregar() {
   const vazio = perfilNovo();
   const d = { base };
   const campoPerfil = c => Object.defineProperty(d, c, { get: () => (base.perfis[base.atual] || vazio)[c], set: v => { if (base.perfis[base.atual]) base.perfis[base.atual][c] = v; }, enumerable: true });
-  ['desbloqueada', 'melhorias', 'jaJogou', 'partida', 'recordes', 'rank', 'enviado', 'temporada'].forEach(campoPerfil);
+  ['desbloqueada', 'melhorias', 'jaJogou', 'partida', 'recordes', 'rank', 'enviado', 'temporada', 'dono', 'guardado'].forEach(campoPerfil);
   const campoBase = c => Object.defineProperty(d, c, { get: () => base[c], set: v => { base[c] = v; }, enumerable: true });
   ['som', 'graficos', 'mira', 'tiroAuto', 'atual'].forEach(campoBase);
   return d;
@@ -106,6 +110,32 @@ export function renomear(d, antigo, novoNome) {
   return true;
 }
 
+// Progresso que sobe junto do nome, para o jogador continuar em outro aparelho (a partida em andamento não vai).
+export function progressoDe(d, reinicio) {
+  const p = d.base.perfis[d.base.atual];
+  return p ? { v: 1, reinicio, temporada: p.temporada, desbloqueada: p.desbloqueada, melhorias: p.melhorias, recordes: p.recordes } : null;
+}
+// Junta o progresso que veio do servidor com o deste aparelho: vale o maior de cada coisa. Devolve true se mudou algo.
+export function juntarProgresso(d, nome, pr, reinicio, temporada) {
+  const p = d.base.perfis[nome];
+  if (!p || !pr || typeof pr !== 'object' || (pr.reinicio || 0) !== reinicio) return false;
+  let mudou = false;
+  const faseOk = k => /^([1-9]|10)$/.test(k);
+  const desb = Math.max(1, Math.min(10, Math.floor(+pr.desbloqueada || 1)));
+  if (desb > p.desbloqueada) { p.desbloqueada = desb; mudou = true; }
+  for (const k in pr.melhorias || {}) {
+    if (faseOk(k) && !p.melhorias[k] && ['energia', 'dano', 'tanque'].includes(pr.melhorias[k])) { p.melhorias[k] = pr.melhorias[k]; mudou = true; }
+  }
+  if ((pr.temporada || 1) === temporada && (p.temporada || 1) === temporada) {
+    for (const k in pr.recordes || {}) {
+      const r = pr.recordes[k];
+      if (faseOk(k) && r && typeof r.pontos === 'number' && r.pontos > 0 && (!p.recordes[k] || r.pontos > p.recordes[k].pontos)) { p.recordes[k] = { ...r }; mudou = true; }
+    }
+  }
+  if (mudou) { p.jaJogou = true; gravar(d); }
+  return mudou;
+}
+
 // temporada nova do ranking (a dificuldade mudou): os recordes guardados deixam de valer
 // Reinício geral: apaga todos os jogadores deste aparelho (nomes, fases, recordes e partidas). O som e os ajustes ficam.
 export function conferirReinicio(d, numero) {
@@ -119,13 +149,20 @@ export function conferirReinicio(d, numero) {
 
 export function conferirTemporada(d, temporada) {
   let mudou = false;
+  temporadaAtual = temporada;
+  // Conserto (13/12/2026): jogador criado depois do último reinício nascia marcado como temporada 1 e perdia os
+  // recordes ao abrir o jogo de novo. Todos os jogadores de hoje foram criados na temporada 3: só acerta a marca.
+  if (!d.base.temporadaCerta) {
+    if (temporada === 3 && (d.base.reinicio || 0) >= 3) for (const n in d.base.perfis) { if ((d.base.perfis[n].temporada || 1) < 3) { d.base.perfis[n].temporada = 3; mudou = true; } }
+    d.base.temporadaCerta = true; mudou = true;
+  }
   for (const n in d.base.perfis) { const p = d.base.perfis[n]; if ((p.temporada || 1) < temporada) { p.recordes = {}; p.enviado = 0; p.temporada = temporada; mudou = true; } }
   if (mudou) gravar(d);
 }
 
 // recomeça do zero o jogador atual (o nome e os ajustes ficam; no ranking fica valendo a melhor pontuação já enviada)
 export function novaPartida(d) {
-  if (d.base.atual) { const v = d.base.perfis[d.base.atual]; d.base.perfis[d.base.atual] = Object.assign(perfilNovo(), { rank: v.rank, enviado: v.enviado, temporada: v.temporada }); }
+  if (d.base.atual) { const v = d.base.perfis[d.base.atual]; d.base.perfis[d.base.atual] = Object.assign(perfilNovo(), { rank: v.rank, enviado: v.enviado, temporada: v.temporada, dono: v.dono }); }
   gravar(d);
   return d;
 }
