@@ -1,157 +1,321 @@
-// Bichos-robô da floresta (modelos próprios, feitos com formas geométricas): lobo-robô e urso-robô.
-// São bichos de pelo escuro com partes de máquina: placas de aço, juntas à mostra, mandíbula de metal e olhos vermelhos.
-// O bicho olha para -z. Cada um vira poucas malhas (corpo, pernas e luzes), para o celular desenhar vários sem pesar.
+// Bichos da floresta (modelos próprios): lobo e urso com corpo de bicho de verdade. O corpo é uma pele contínua
+// (do quadril ao focinho), com a anatomia do animal, pelagem em camadas e as cores naturais (dorso escuro, barriga clara).
+// De máquina eles só têm os olhos vermelhos acesos e a coleira de aço com uma luz.
+// O bicho olha para -z. Cada parte vira duas malhas (pele + pelagem), para o celular desenhar vários sem pesar.
 import * as THREE from 'three';
-import { caixaRedonda } from './modelos.js';
-import { tex } from './texturas.js';
-import { juntar, tubo } from './modelos3.js';
 
-const cap = (r, c, s = 10) => new THREE.CapsuleGeometry(r, c, 5, s);
-const cil = (r1, r2, h, s = 10) => new THREE.CylinderGeometry(r1, r2, h, s);
-const esf = (r, s = 12) => new THREE.SphereGeometry(r, s, Math.max(6, s * 0.75 | 0));
-const cone = (r, h, s = 6) => new THREE.ConeGeometry(r, h, s);
-const DEITADO = [Math.PI / 2, 0, 0];
-let _mat = null;
+const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+const _c1 = new THREE.Color(), _c2 = new THREE.Color(), _c3 = new THREE.Color(), _c = new THREE.Color();
+const ruido = (i, j, s) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+
+// ---------------- pele em anéis: cada anel tem centro, largura (rx), altura para cima (ryT) e para baixo (ryB) e as
+// cores do dorso (cT), do lado (cL) e de baixo (cB). Os anéis são ligados numa superfície lisa.
+function pele(aneis, o = {}) {
+  const seg = o.seg || 14, ref = V(o.ref || [0, 1, 0]), dens = o.dens || 2.4, sem = o.semente || 1;
+  const n = aneis.length, pos = [], cor = [], uv = [], idx = [];
+  const t = new THREE.Vector3(), S = new THREE.Vector3(), U = new THREE.Vector3(), P = new THREE.Vector3();
+  let comp = 0, raioMedio = 0;
+  for (const a of aneis) raioMedio += (a.rx + ((a.ryT ?? a.ry ?? a.rx) + (a.ryB ?? a.ry ?? a.rx)) / 2) / 2 / n;
+  const voltas = Math.max(1, Math.round(2 * Math.PI * raioMedio * dens));
+  for (let i = 0; i < n; i++) {
+    const a = aneis[i], p = V(a.p), p0 = V(aneis[Math.max(0, i - 1)].p), p1 = V(aneis[Math.min(n - 1, i + 1)].p);
+    if (i > 0) comp += p.distanceTo(p0);
+    t.subVectors(p1, p0).normalize();
+    S.crossVectors(ref, t); if (S.lengthSq() < 1e-6) S.set(1, 0, 0); S.normalize();
+    U.crossVectors(t, S).normalize();
+    const ryT = a.ryT ?? a.ry ?? a.rx, ryB = a.ryB ?? a.ry ?? a.rx;
+    _c1.set(a.cT ?? a.c ?? 0x808080); _c2.set(a.cL ?? a.c ?? a.cT ?? 0x808080); _c3.set(a.cB ?? a.c ?? a.cL ?? 0x808080);
+    for (let j = 0; j <= seg; j++) {
+      const ang = -Math.PI / 2 + (j / seg) * Math.PI * 2, co = Math.cos(ang), si = Math.sin(ang);
+      P.copy(p).addScaledVector(S, co * a.rx).addScaledVector(U, si * (si >= 0 ? ryT : ryB));
+      pos.push(P.x, P.y, P.z);
+      if (si > 0.3) _c.copy(_c2).lerp(_c1, Math.min(1, (si - 0.3) / 0.55)); else if (si < -0.3) _c.copy(_c2).lerp(_c3, Math.min(1, (-si - 0.3) / 0.5)); else _c.copy(_c2);
+      const k = 0.9 + 0.2 * ruido(i, j % seg, sem);          // manchas leves: nenhum bicho tem a cor chapada
+      cor.push(_c.r * k, _c.g * k, _c.b * k);
+      uv.push((j / seg) * voltas, comp * dens);
+    }
+  }
+  for (let i = 0; i < n - 1; i++) for (let j = 0; j < seg; j++) {
+    const a = i * (seg + 1) + j, b = a + seg + 1;
+    idx.push(a, a + 1, b, a + 1, b + 1, b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  // normais: a pele pode sair virada conforme o sentido dos anéis; confere pelo primeiro anel largo e desvira
+  g.computeVertexNormals();
+  const N = g.attributes.normal, mi = Math.floor(n / 2) * (seg + 1) + Math.floor(seg / 4), c = V(aneis[Math.floor(n / 2)].p);
+  const fora = new THREE.Vector3(pos[mi * 3] - c.x, pos[mi * 3 + 1] - c.y, pos[mi * 3 + 2] - c.z);
+  if (fora.dot(new THREE.Vector3(N.getX(mi), N.getY(mi), N.getZ(mi))) < 0) {
+    for (let k = 0; k < idx.length; k += 3) { const x = idx[k]; idx[k] = idx[k + 1]; idx[k + 1] = x; }
+    g.setIndex(idx); g.computeVertexNormals();
+  }
+  return g;
+}
+// peça dura (focinho, dente, garra, coleira) com uma cor só
+function peca(geo, cor, pos = [0, 0, 0], rot = [0, 0, 0], esc = [1, 1, 1]) {
+  const g = geo.index ? geo.clone() : geo.clone();
+  g.applyMatrix4(new THREE.Matrix4().compose(V(pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), V(esc)));
+  _c.set(cor); const n = g.attributes.position.count, c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { c[i * 3] = _c.r; c[i * 3 + 1] = _c.g; c[i * 3 + 2] = _c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  g.userData.dura = true;
+  return g;
+}
+function unir(lista, tam = 3) {
+  const pos = [], nor = [], cor = [], uv = [], idx = []; let base = 0;
+  for (const g of lista) {
+    const P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, Uv = g.attributes.uv;
+    for (let i = 0; i < P.count; i++) {
+      pos.push(P.getX(i), P.getY(i), P.getZ(i)); nor.push(N.getX(i), N.getY(i), N.getZ(i));
+      cor.push(C.getX(i), C.getY(i), C.getZ(i)); if (tam === 4) cor.push(C.itemSize === 4 ? C.getW(i) : 1);
+      uv.push(Uv ? Uv.getX(i) : 0, Uv ? Uv.getY(i) : 0);
+    }
+    if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i)); else for (let i = 0; i < P.count; i++) idx.push(base + i);
+    base += P.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(cor, tam));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  out.setIndex(idx); out.computeBoundingSphere();
+  return out;
+}
+// pelagem: cópias da pele empurradas para fora, cada camada com menos fios (a transparência do vértice cai) e a ponta
+// mais clara. Com a textura de fios, a beirada do bicho fica felpuda em vez de lisa.
+function pelagem(peles, alt, clarear = 1.16) {
+  const camadas = [{ d: alt * 0.34, a: 1.0, b: 1.0 }, { d: alt * 0.68, a: 0.8, b: (1 + clarear) / 2 }, { d: alt, a: 0.64, b: clarear }];
+  const lista = [];
+  for (const g of peles) for (const cam of camadas) {
+    const h = g.clone(), P = h.attributes.position, N = h.attributes.normal, C = h.attributes.color, c4 = new Float32Array(P.count * 4);
+    for (let i = 0; i < P.count; i++) {
+      P.setXYZ(i, P.getX(i) + N.getX(i) * cam.d, P.getY(i) + N.getY(i) * cam.d - cam.d * 0.3, P.getZ(i) + N.getZ(i) * cam.d + cam.d * 0.35);     // o pelo cai um pouco e deita para trás
+      c4[i * 4] = Math.min(1, C.getX(i) * cam.b); c4[i * 4 + 1] = Math.min(1, C.getY(i) * cam.b); c4[i * 4 + 2] = Math.min(1, C.getZ(i) * cam.b); c4[i * 4 + 3] = cam.a;
+    }
+    h.setAttribute('color', new THREE.BufferAttribute(c4, 4));
+    lista.push(h);
+  }
+  return unir(lista, 4);
+}
+const mover = (g, d) => { g.translate(d[0], d[1], d[2]); return g; };
+
+// ---------------- texturas de pelo (desenhadas pelo jogo): fios para a cor e tufos para o recorte da pelagem
+let _fios = null, _tufos = null, _mPele = null, _mPelo = null;
+function texturas() {
+  if (_fios) return;
+  const faz = (pintar) => { const c = document.createElement('canvas'); c.width = c.height = 256; pintar(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
+  let s = 7; const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  _fios = faz(x => {
+    x.fillStyle = '#c9c9c9'; x.fillRect(0, 0, 256, 256); x.lineCap = 'round';
+    for (let i = 0; i < 5200; i++) {
+      const px = rnd() * 256, py = rnd() * 256, L = 9 + rnd() * 20, inc = (rnd() - 0.5) * 0.5, v = 120 + Math.floor(rnd() * 135);
+      x.strokeStyle = `rgba(${v},${v},${v},${0.28 + rnd() * 0.3})`; x.lineWidth = 0.8 + rnd() * 1.3;
+      for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) { x.beginPath(); x.moveTo(px + ox, py + oy); x.lineTo(px + ox + Math.sin(inc) * L, py + oy + Math.cos(inc) * L); x.stroke(); }
+    }
+  });
+  _fios.colorSpace = THREE.SRGBColorSpace;
+  _tufos = faz(x => {
+    x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1500; i++) {
+      const px = rnd() * 256, py = rnd() * 256, r = 2.6 + rnd() * 3.6;
+      for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) {
+        const g = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, r); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.55, 'rgba(255,255,255,0.85)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+        x.fillStyle = g; x.beginPath(); x.ellipse(px + ox, py + oy, r * 0.75, r * 1.5, 0, 0, 6.3); x.fill();
+      }
+    }
+  });
+  _mPele = new THREE.MeshStandardMaterial({ vertexColors: true, map: _fios, bumpMap: _fios, bumpScale: 0.6, roughness: 0.96, metalness: 0 });
+  _mPelo = new THREE.MeshStandardMaterial({ vertexColors: true, map: _fios, alphaMap: _tufos, alphaTest: 0.5, roughness: 1, metalness: 0 });
+}
+
 const cache = {};
+const esf = (r, s = 10) => new THREE.SphereGeometry(r, s, Math.max(6, s * 0.75 | 0));
+const cone = (r, h, s = 6) => new THREE.ConeGeometry(r, h, s);
 
+// ---------------- LOBO (lobo-cinzento): dorso cinza-escuro, lados cinza-pardos, barriga e focinho creme
 function geosLobo() {
   if (cache.lobo) return cache.lobo;
-  const pelo = 0x2c3038, pelo2 = 0x444b56, aco = 0x7c8792, escuro = 0x15171b, det = 0xa3241c, osso = 0xe8e4d8;
-  const Q = [0, 0.78, 0.5];                                  // quadril: o tronco gira em volta dele (no bote o lobo levanta a frente)
-  const r = (x, y, z) => [x - Q[0], y - Q[1], z - Q[2]];
-  const corpo = [
-    { g: cap(0.23, 0.62), cor: pelo, pos: r(0, 0.8, 0.06), rot: DEITADO },                          // tronco
-    { g: esf(0.3, 14), cor: pelo, pos: r(0, 0.84, -0.38), esc: [0.92, 1.05, 1.15] },                // peito
-    { g: esf(0.24, 12), cor: pelo2, pos: r(0, 0.8, 0.5), esc: [0.95, 1, 1.1] },                     // anca
-    { g: caixaRedonda(0.3, 0.07, 0.46, 0.03), cor: aco, pos: r(0, 1.07, -0.2), rot: [0.08, 0, 0] }, // placa das costas
-    { g: caixaRedonda(0.24, 0.06, 0.34, 0.025), cor: aco, pos: r(0, 1.0, 0.28), rot: [-0.1, 0, 0] },
-    { g: caixaRedonda(0.07, 0.04, 0.9, 0.015), cor: escuro, pos: r(0, 1.09, 0.0) },                 // espinha de cabos
-    { g: caixaRedonda(0.46, 0.2, 0.2, 0.06), cor: aco, pos: r(0, 0.86, -0.5) },                     // ombreira de aço
-    { g: cil(0.05, 0.05, 0.5, 8), cor: escuro, pos: r(0, 0.62, 0.05), rot: DEITADO },               // tubo da barriga
-    tubo(r(0, 0.94, -0.52), r(0, 1.1, -0.8), 0.17, 0.13, pelo),                                     // pescoço
-    { g: cil(0.14, 0.15, 0.06, 10), cor: aco, pos: r(0, 1.02, -0.66), rot: [0.55, 0, 0] },          // colar de aço
-    { g: caixaRedonda(0.26, 0.23, 0.3, 0.08), cor: pelo2, pos: r(0, 1.14, -0.92) },                 // cabeça
-    { g: caixaRedonda(0.2, 0.08, 0.2, 0.03), cor: aco, pos: r(0, 1.26, -0.9) },                     // placa da testa
-    tubo(r(0, 1.11, -1.02), r(0, 1.06, -1.34), 0.105, 0.065, aco),                                  // focinho de metal
-    { g: esf(0.04, 8), cor: escuro, pos: r(0, 1.075, -1.36) },                                      // nariz
-    { g: caixaRedonda(0.12, 0.04, 0.3, 0.015), cor: escuro, pos: r(0, 0.975, -1.16), rot: [0.3, 0, 0] },   // mandíbula aberta
-    { g: cone(0.07, 0.22, 4), cor: pelo, pos: r(0.1, 1.33, -0.84), rot: [-0.2, 0, -0.15] },         // orelhas
-    { g: cone(0.07, 0.22, 4), cor: pelo, pos: r(-0.1, 1.33, -0.84), rot: [-0.2, 0, 0.15] },
-    tubo(r(0, 0.88, 0.68), r(0, 1.02, 1.04), 0.085, 0.06, pelo),                                    // cauda
-    tubo(r(0, 1.02, 1.04), r(0, 0.92, 1.42), 0.07, 0.025, pelo2),
-    { g: cil(0.062, 0.062, 0.05, 8), cor: aco, pos: r(0, 0.97, 0.9), rot: [1.2, 0, 0] },
-    { g: esf(0.1, 8), cor: aco, pos: r(0.21, 0.8, -0.4) }, { g: esf(0.1, 8), cor: aco, pos: r(-0.21, 0.8, -0.4) },    // juntas dos ombros
-    { g: esf(0.1, 8), cor: aco, pos: r(0.2, 0.78, 0.48) }, { g: esf(0.1, 8), cor: aco, pos: r(-0.2, 0.78, 0.48) },
+  const D = 0x2f2e2c, L = 0x8e8370, B = 0xd2c8b4, D2 = 0x4d4a45, CR = 0xe2d9c6, PR = 0x17171a, PATA = 0xbcab8a;
+  const Q = [0, 0.78, 0.5];
+  const tronco = pele([
+    { p: [0, 0.8, 0.67], rx: 0.02, c: D },
+    { p: [0, 0.8, 0.6], rx: 0.125, ryT: 0.13, ryB: 0.14, cT: D, cL: L, cB: B },
+    { p: [0, 0.8, 0.46], rx: 0.165, ryT: 0.165, ryB: 0.175, cT: D, cL: L, cB: B },
+    { p: [0, 0.805, 0.26], rx: 0.155, ryT: 0.15, ryB: 0.145, cT: D, cL: L, cB: B },            // cintura fina
+    { p: [0, 0.8, 0.02], rx: 0.175, ryT: 0.165, ryB: 0.2, cT: D, cL: L, cB: B },
+    { p: [0, 0.79, -0.24], rx: 0.195, ryT: 0.185, ryB: 0.27, cT: D, cL: L, cB: B },            // peito fundo
+    { p: [0, 0.81, -0.44], rx: 0.2, ryT: 0.215, ryB: 0.27, cT: D, cL: D2, cB: B },             // cernelha
+    { p: [0, 0.86, -0.58], rx: 0.19, ryT: 0.2, ryB: 0.23, cT: D, cL: L, cB: CR },              // juba do pescoço
+    { p: [0, 0.93, -0.7], rx: 0.175, ryT: 0.17, ryB: 0.2, cT: D, cL: L, cB: CR },
+    { p: [0, 1.0, -0.8], rx: 0.155, ryT: 0.135, ryB: 0.16, cT: D2, cL: L, cB: CR },
+    { p: [0, 1.04, -0.89], rx: 0.15, ryT: 0.118, ryB: 0.125, cT: D2, cL: L, cB: CR },          // crânio largo e bochechas
+    { p: [0, 1.04, -0.98], rx: 0.125, ryT: 0.105, ryB: 0.1, cT: D2, cL: CR, cB: CR },          // testa, altura dos olhos
+    { p: [0, 1.012, -1.045], rx: 0.07, ryT: 0.062, ryB: 0.06, cT: D2, cL: CR, cB: CR },        // degrau da testa para o focinho
+    { p: [0, 1.0, -1.13], rx: 0.058, ryT: 0.048, ryB: 0.05, cT: L, cL: CR, cB: CR },
+    { p: [0, 0.992, -1.215], rx: 0.048, ryT: 0.04, ryB: 0.04, cT: L, cL: CR, cB: CR },
+    { p: [0, 0.992, -1.24], rx: 0.01, c: PR },
+  ], { seg: 16, semente: 3 });
+  const cauda = pele([
+    { p: [0, 0.86, 0.6], rx: 0.04, c: D },
+    { p: [0, 0.83, 0.72], rx: 0.062, cT: B, cL: L, cB: D },
+    { p: [0, 0.72, 0.86], rx: 0.08, cT: B, cL: L, cB: D },
+    { p: [0, 0.58, 0.95], rx: 0.078, cT: L, cL: L, cB: D },
+    { p: [0, 0.46, 0.99], rx: 0.055, c: D },
+    { p: [0, 0.38, 1.0], rx: 0.01, c: PR },
+  ], { seg: 10, ref: [1, 0, 0], semente: 5 });
+  const orelha = (lado) => pele([
+    { p: [lado * 0.085, 1.12, -0.865], rx: 0.062, ryT: 0.022, ryB: 0.03, cT: 0xb9a79a, cL: D, cB: D },
+    { p: [lado * 0.098, 1.19, -0.858], rx: 0.048, ryT: 0.014, ryB: 0.024, cT: 0xb9a79a, cL: D, cB: D },
+    { p: [lado * 0.108, 1.262, -0.85], rx: 0.008, c: PR },
+  ], { seg: 8, ref: [0, 0, -1], semente: 9 });
+  const queixo = pele([
+    { p: [0, 0.972, -1.02], rx: 0.058, ryT: 0.012, ryB: 0.034, cT: 0x3a1512, cL: CR, cB: CR },
+    { p: [0, 0.955, -1.11], rx: 0.045, ryT: 0.01, ryB: 0.026, cT: 0x3a1512, cL: CR, cB: CR },
+    { p: [0, 0.944, -1.19], rx: 0.033, ryT: 0.008, ryB: 0.018, cT: 0x3a1512, cL: CR, cB: CR },
+    { p: [0, 0.942, -1.205], rx: 0.006, c: CR },
+  ], { seg: 8, semente: 11 });
+  const duras = [
+    peca(esf(0.036), PR, [0, 1.0, -1.238], [0, 0, 0], [1, 0.8, 0.85]),                            // nariz
+    peca(esf(0.034), 0x161514, [0.088, 1.078, -0.985], [0, 0.5, 0], [0.75, 1, 0.75]), peca(esf(0.034), 0x161514, [-0.088, 1.078, -0.985], [0, -0.5, 0], [0.75, 1, 0.75]),   // contorno escuro dos olhos
+    peca(new THREE.TorusGeometry(0.185, 0.018, 6, 20), 0x4b5058, [0, 0.925, -0.715], [0.6, 0, 0]),   // coleira de aço
+    peca(new THREE.BoxGeometry(0.055, 0.04, 0.03), 0x2d3036, [0, 0.772, -0.612], [0.6, 0, 0]),
   ];
-  for (const x of [-0.05, 0.05]) {                                                                 // presas
-    corpo.push({ g: cone(0.018, 0.09, 5), cor: osso, pos: r(x, 1.0, -1.3), rot: [Math.PI, 0, 0] });
-    corpo.push({ g: cone(0.016, 0.07, 5), cor: osso, pos: r(x, 1.015, -1.26), rot: [0.3, 0, 0] });
+  for (const x of [-0.036, 0.036]) {
+    duras.push(peca(cone(0.009, 0.05, 5), 0xf2eee2, [x, 0.966, -1.18], [Math.PI, 0, 0]));        // presas de cima
+    duras.push(peca(cone(0.008, 0.038, 5), 0xf2eee2, [x * 0.8, 0.968, -1.165], [0, 0, 0]));      // presas de baixo
   }
-  const luz = [
-    { g: esf(0.036, 8), pos: r(0.1, 1.185, -1.05) }, { g: esf(0.036, 8), pos: r(-0.1, 1.185, -1.05) },       // olhos
-    { g: caixaRedonda(0.035, 0.02, 0.5, 0.008), pos: r(0, 1.115, -0.1) },                                    // luz da espinha
-  ];
-  const cima = (tras) => [
-    tubo([0, 0, 0], [0, -0.36, tras ? -0.09 : 0.05], tras ? 0.12 : 0.09, 0.065, pelo),
-    { g: caixaRedonda(0.13, 0.2, 0.06, 0.02), cor: aco, pos: [0, -0.16, tras ? -0.13 : -0.07] },
-    { g: esf(0.07, 8), cor: escuro, pos: [0, -0.37, tras ? -0.09 : 0.05] },
-  ];
-  const baixo = (tras) => [
-    tubo([0, 0, 0], [0, -0.36, tras ? 0.09 : -0.05], 0.055, 0.042, aco),
-    { g: cil(0.018, 0.018, 0.3, 6), cor: det, pos: [0.035, -0.18, tras ? 0.06 : -0.01], rot: [tras ? 0.24 : -0.14, 0, 0] },      // pistão
-    { g: caixaRedonda(0.12, 0.07, 0.18, 0.03), cor: escuro, pos: [0, -0.385, tras ? 0.05 : -0.1] },
-    { g: cone(0.018, 0.07, 4), cor: osso, pos: [0.035, -0.4, tras ? -0.05 : -0.2], rot: [-1.9, 0, 0] },
-    { g: cone(0.018, 0.07, 4), cor: osso, pos: [-0.035, -0.4, tras ? -0.05 : -0.2], rot: [-1.9, 0, 0] },
-  ];
+  const peles = [tronco, cauda, orelha(1), orelha(-1), queixo];
+  const menosQ = [-Q[0], -Q[1], -Q[2]];
+  const corpo = mover(unir([...peles, ...duras]), menosQ), pelo = mover(pelagem([tronco, cauda], 0.042), menosQ);
+  const luz = mover(unir([peca(esf(0.024), 0xffffff, [0.097, 1.08, -1.0]), peca(esf(0.024), 0xffffff, [-0.097, 1.08, -1.0]), peca(new THREE.BoxGeometry(0.026, 0.016, 0.012), 0xffffff, [0, 0.762, -0.63], [0.6, 0, 0])]), menosQ);
+  const ref = [0, 0, -1];
+  const garras = (z, y) => [-0.022, 0, 0.022].map(x => peca(cone(0.007, 0.03, 4), PR, [x, y, z], [-1.75, 0, 0]));
+  const fCima = pele([
+    { p: [0, 0.12, 0], rx: 0.07, ryT: 0.09, ryB: 0.1, c: L }, { p: [0, -0.04, 0], rx: 0.075, ryT: 0.085, ryB: 0.1, cT: L, cL: L, cB: D2 },
+    { p: [0, -0.2, 0.015], rx: 0.058, ryT: 0.06, ryB: 0.07, cT: PATA, cL: L, cB: L }, { p: [0, -0.36, 0.03], rx: 0.046, ryT: 0.046, ryB: 0.054, c: PATA }, { p: [0, -0.385, 0.03], rx: 0.014, c: PATA },
+  ], { seg: 10, ref, semente: 13 });
+  const fBaixoP = pele([
+    { p: [0, 0.03, 0], rx: 0.044, ry: 0.05, c: PATA }, { p: [0, -0.15, -0.015], rx: 0.037, ry: 0.04, c: PATA }, { p: [0, -0.32, -0.03], rx: 0.034, ry: 0.037, c: PATA },
+    { p: [0, -0.385, -0.05], rx: 0.052, ryT: 0.07, ryB: 0.04, c: CR }, { p: [0, -0.413, -0.055], rx: 0.05, ryT: 0.07, ryB: 0.034, cT: CR, cL: CR, cB: PR }, { p: [0, -0.42, -0.055], rx: 0.014, c: PR },
+  ], { seg: 10, ref, semente: 15 });
+  const tCima = pele([
+    { p: [0, 0.12, 0.0], rx: 0.075, ryT: 0.115, ryB: 0.115, c: L }, { p: [0, -0.05, -0.02], rx: 0.085, ryT: 0.12, ryB: 0.125, cT: L, cL: L, cB: D2 },
+    { p: [0, -0.2, -0.06], rx: 0.066, ryT: 0.082, ryB: 0.092, c: L }, { p: [0, -0.33, -0.1], rx: 0.05, ryT: 0.058, ryB: 0.06, c: PATA }, { p: [0, -0.352, -0.105], rx: 0.014, c: PATA },
+  ], { seg: 10, ref, semente: 17 });
+  const tBaixoP = pele([
+    { p: [0, 0.03, -0.005], rx: 0.048, ry: 0.056, c: PATA }, { p: [0, -0.12, 0.07], rx: 0.04, ry: 0.047, c: PATA }, { p: [0, -0.22, 0.12], rx: 0.034, ry: 0.039, c: PATA },     // jarrete
+    { p: [0, -0.36, 0.09], rx: 0.032, ry: 0.035, c: PATA }, { p: [0, -0.418, 0.045], rx: 0.05, ryT: 0.066, ryB: 0.038, c: CR }, { p: [0, -0.442, 0.035], rx: 0.048, ryT: 0.066, ryB: 0.034, cT: CR, cL: CR, cB: PR }, { p: [0, -0.45, 0.035], rx: 0.014, c: PR },
+  ], { seg: 10, ref, semente: 19 });
+  const parte = (peleG, extra, alt) => ({ pele: unir([peleG, ...extra]), pelo: pelagem([peleG], alt) });
   return cache.lobo = {
-    quadril: Q, corpo: juntar(corpo), luz: juntar(luz),
+    quadril: Q, corpo, pelo, luz, corLuz: 0xff2414, escala: 1.15,
     pernas: [
-      { x: -0.21, y: 0.8, z: -0.4, cima: juntar(cima(false)), baixo: juntar(baixo(false)), frente: true },
-      { x: 0.21, y: 0.8, z: -0.4, frente: true },
-      { x: -0.2, y: 0.78, z: 0.48, cima: juntar(cima(true)), baixo: juntar(baixo(true)), frente: false },
-      { x: 0.2, y: 0.78, z: 0.48, frente: false },
+      { x: -0.14, y: 0.78, z: -0.44, frente: true, joelho: [0, -0.36, 0.03], cima: parte(fCima, [], 0.024), baixo: parte(fBaixoP, garras(-0.126, -0.41), 0.014) },
+      { x: 0.14, y: 0.78, z: -0.44, frente: true },
+      { x: -0.115, y: 0.78, z: 0.5, frente: false, joelho: [0, -0.33, -0.1], cima: parte(tCima, [], 0.022), baixo: parte(tBaixoP, garras(-0.03, -0.438), 0.014) },
+      { x: 0.115, y: 0.78, z: 0.5, frente: false },
     ],
-    joelho: -0.37, corLuz: 0xff2a1a, escala: 1.15,
   };
 }
 
+// ---------------- URSO (urso-pardo): corpo marrom, corcova nos ombros com as pontas do pelo mais claras, pernas
+// mais escuras, focinho claro, patas largas de sola com garras compridas
 function geosUrso() {
   if (cache.urso) return cache.urso;
-  const pelo = 0x3a2c22, pelo2 = 0x54402f, aco = 0x7e8893, escuro = 0x16171a, det = 0xc8791c, osso = 0xe8e4d8;
-  const Q = [0, 1.12, 0.72];
-  const r = (x, y, z) => [x - Q[0], y - Q[1], z - Q[2]];
-  const corpo = [
-    { g: cap(0.5, 0.85, 12), cor: pelo, pos: r(0, 1.22, 0.1), rot: DEITADO },                        // tronco
-    { g: esf(0.62, 16), cor: pelo, pos: r(0, 1.36, -0.55), esc: [1, 1, 1.05] },                      // corcova dos ombros
-    { g: esf(0.56, 14), cor: pelo2, pos: r(0, 1.17, 0.75), esc: [1, 0.98, 1] },                      // garupa
-    { g: esf(0.5, 12), cor: pelo2, pos: r(0, 0.95, -0.15), esc: [0.9, 0.7, 1.5] },                   // barriga
-    { g: caixaRedonda(0.64, 0.1, 0.8, 0.04), cor: aco, pos: r(0, 1.83, -0.2), rot: [0.16, 0, 0] },   // couraça das costas
-    { g: caixaRedonda(0.54, 0.09, 0.6, 0.04), cor: aco, pos: r(0, 1.68, 0.5), rot: [-0.2, 0, 0] },
-    { g: esf(0.36, 12), cor: aco, pos: r(0.44, 1.5, -0.56), esc: [0.6, 0.85, 1] },                   // ombreiras
-    { g: esf(0.36, 12), cor: aco, pos: r(-0.44, 1.5, -0.56), esc: [0.6, 0.85, 1] },
-    { g: cil(0.07, 0.07, 0.42, 8), cor: escuro, pos: r(0.2, 1.98, 0.28), rot: [-0.25, 0, 0] },       // escapamentos
-    { g: cil(0.07, 0.07, 0.42, 8), cor: escuro, pos: r(-0.2, 1.98, 0.28), rot: [-0.25, 0, 0] },
-    { g: cil(0.08, 0.08, 0.03, 8), cor: det, pos: r(0.2, 2.18, 0.23), rot: [-0.25, 0, 0] },
-    { g: cil(0.08, 0.08, 0.03, 8), cor: det, pos: r(-0.2, 2.18, 0.23), rot: [-0.25, 0, 0] },
-    tubo(r(0, 1.38, -0.9), r(0, 1.36, -1.2), 0.4, 0.32, pelo),                                       // pescoço
-    { g: cil(0.36, 0.38, 0.09, 12), cor: aco, pos: r(0, 1.37, -1.02), rot: DEITADO },                // colar de aço
-    { g: caixaRedonda(0.5, 0.44, 0.46, 0.15), cor: pelo2, pos: r(0, 1.36, -1.34) },                  // cabeça
-    { g: caixaRedonda(0.36, 0.1, 0.3, 0.04), cor: aco, pos: r(0, 1.6, -1.32) },                      // placa da testa
-    { g: caixaRedonda(0.26, 0.2, 0.32, 0.07), cor: aco, pos: r(0, 1.26, -1.66) },                    // focinho de metal
-    { g: esf(0.06, 8), cor: escuro, pos: r(0, 1.32, -1.83) },
-    { g: caixaRedonda(0.22, 0.06, 0.3, 0.02), cor: escuro, pos: r(0, 1.1, -1.6), rot: [0.28, 0, 0] },      // mandíbula
-    { g: esf(0.1, 8), cor: pelo, pos: r(0.21, 1.62, -1.2) }, { g: esf(0.1, 8), cor: pelo, pos: r(-0.21, 1.62, -1.2) },     // orelhas
-    { g: esf(0.2, 10), cor: aco, pos: r(0.4, 1.18, -0.56) }, { g: esf(0.2, 10), cor: aco, pos: r(-0.4, 1.18, -0.56) },     // juntas
-    { g: esf(0.2, 10), cor: aco, pos: r(0.38, 1.08, 0.72) }, { g: esf(0.2, 10), cor: aco, pos: r(-0.38, 1.08, 0.72) },
-    { g: esf(0.12, 8), cor: pelo, pos: r(0, 1.28, 1.26) },                                           // rabo curto
+  const D = 0x6a4527, L = 0x7d532d, B = 0x4c321d, GR = 0xab7f45, PE = 0x553820, FO = 0xc29e68, PR = 0x141110, GA = 0xd8ccb2;
+  const Q = [0, 0.96, 0.6];
+  const tronco = pele([
+    { p: [0, 0.98, 1.0], rx: 0.03, c: D },
+    { p: [0, 1.0, 0.92], rx: 0.3, ryT: 0.28, ryB: 0.3, cT: D, cL: L, cB: B },
+    { p: [0, 1.03, 0.68], rx: 0.41, ryT: 0.39, ryB: 0.42, cT: D, cL: L, cB: B },               // garupa
+    { p: [0, 1.03, 0.36], rx: 0.44, ryT: 0.39, ryB: 0.43, cT: D, cL: L, cB: B },
+    { p: [0, 1.02, 0.02], rx: 0.45, ryT: 0.4, ryB: 0.44, cT: D, cL: L, cB: B },                // barriga
+    { p: [0, 1.04, -0.32], rx: 0.44, ryT: 0.45, ryB: 0.44, cT: GR, cL: L, cB: B },
+    { p: [0, 1.08, -0.6], rx: 0.41, ryT: 0.52, ryB: 0.45, cT: GR, cL: L, cB: B },              // corcova dos ombros
+    { p: [0, 1.08, -0.86], rx: 0.33, ryT: 0.38, ryB: 0.36, cT: GR, cL: L, cB: B },
+    { p: [0, 1.04, -1.06], rx: 0.275, ryT: 0.28, ryB: 0.28, cT: D, cL: L, cB: B },             // pescoço
+    { p: [0, 1.03, -1.2], rx: 0.255, ryT: 0.24, ryB: 0.23, cT: D, cL: L, cB: L },
+    { p: [0, 1.04, -1.34], rx: 0.3, ryT: 0.265, ryB: 0.23, cT: D, cL: L, cB: L },           // crânio largo
+    { p: [0, 1.03, -1.47], rx: 0.25, ryT: 0.215, ryB: 0.19, cT: L, cL: L, cB: L },              // olhos
+    { p: [0, 0.985, -1.59], rx: 0.14, ryT: 0.115, ryB: 0.115, cT: L, cL: FO, cB: FO },          // focinho claro
+    { p: [0, 0.972, -1.72], rx: 0.115, ryT: 0.095, ryB: 0.095, cT: FO, cL: FO, cB: FO },
+    { p: [0, 0.966, -1.81], rx: 0.09, ryT: 0.072, ryB: 0.075, cT: FO, cL: FO, cB: FO },
+    { p: [0, 0.962, -1.84], rx: 0.012, c: PR },
+  ], { seg: 18, semente: 23 });
+  const rabo = pele([{ p: [0, 1.12, 0.9], rx: 0.06, c: D }, { p: [0, 1.1, 1.02], rx: 0.085, c: D }, { p: [0, 1.04, 1.1], rx: 0.02, c: D }], { seg: 8, ref: [1, 0, 0], semente: 25 });
+  const orelha = (lado) => pele([
+    { p: [lado * 0.2, 1.2, -1.3], rx: 0.1, ryT: 0.04, ryB: 0.055, cT: PE, cL: D, cB: D },
+    { p: [lado * 0.225, 1.3, -1.29], rx: 0.1, ryT: 0.036, ryB: 0.05, cT: PE, cL: D, cB: D },
+    { p: [lado * 0.235, 1.375, -1.285], rx: 0.065, ryT: 0.024, ryB: 0.036, c: D },
+    { p: [lado * 0.237, 1.398, -1.285], rx: 0.01, c: D },
+  ], { seg: 8, ref: [0, 0, -1], semente: 27 });
+  const queixo = pele([
+    { p: [0, 0.9, -1.52], rx: 0.11, ryT: 0.02, ryB: 0.06, cT: 0x3a1512, cL: L, cB: L },
+    { p: [0, 0.875, -1.66], rx: 0.088, ryT: 0.016, ryB: 0.048, cT: 0x3a1512, cL: FO, cB: FO },
+    { p: [0, 0.86, -1.78], rx: 0.065, ryT: 0.012, ryB: 0.036, cT: 0x3a1512, cL: FO, cB: FO },
+    { p: [0, 0.858, -1.8], rx: 0.01, c: FO },
+  ], { seg: 8, semente: 29 });
+  const duras = [
+    peca(esf(0.068), PR, [0, 0.985, -1.83], [0, 0, 0], [1, 0.75, 0.8]),                            // nariz
+    peca(esf(0.045), 0x1c1512, [0.152, 1.135, -1.535], [0, 0.45, 0], [0.8, 1, 0.7]), peca(esf(0.045), 0x1c1512, [-0.152, 1.135, -1.535], [0, -0.45, 0], [0.8, 1, 0.7]),
+    peca(new THREE.TorusGeometry(0.305, 0.03, 6, 22), 0x4b5058, [0, 1.045, -1.03], [0.18, 0, 0]),   // coleira de aço
+    peca(new THREE.BoxGeometry(0.1, 0.07, 0.05), 0x2d3036, [0, 0.74, -0.975], [0.18, 0, 0]),
   ];
-  for (const x of [-0.08, 0.08]) {
-    corpo.push({ g: cone(0.03, 0.13, 5), cor: osso, pos: r(x, 1.13, -1.78), rot: [Math.PI, 0, 0] });
-    corpo.push({ g: cone(0.026, 0.1, 5), cor: osso, pos: r(x, 1.16, -1.72), rot: [0.3, 0, 0] });
+  for (const x of [-0.06, 0.06]) {
+    duras.push(peca(cone(0.016, 0.085, 5), 0xf2eee2, [x, 0.905, -1.76], [Math.PI, 0, 0]));
+    duras.push(peca(cone(0.014, 0.065, 5), 0xf2eee2, [x * 0.85, 0.905, -1.73], [0, 0, 0]));
   }
-  const luz = [
-    { g: esf(0.05, 8), pos: r(0.15, 1.46, -1.56) }, { g: esf(0.05, 8), pos: r(-0.15, 1.46, -1.56) },          // olhos
-    { g: esf(0.13, 10), pos: r(0, 0.98, -0.98), esc: [1, 1, 0.5] },                                           // reator do peito
-    { g: caixaRedonda(0.05, 0.03, 0.7, 0.01), pos: r(0, 1.9, -0.18), rot: [0.16, 0, 0] },                     // luz da couraça
-  ];
-  const cima = (tras) => [
-    tubo([0, 0, 0], [0, -0.52, tras ? -0.1 : 0.04], tras ? 0.24 : 0.2, 0.15, pelo),
-    { g: caixaRedonda(0.3, 0.32, 0.1, 0.04), cor: aco, pos: [0, -0.24, tras ? -0.22 : -0.17] },
-    { g: esf(0.15, 8), cor: escuro, pos: [0, -0.53, tras ? -0.1 : 0.04] },
-  ];
-  const baixo = (tras) => [
-    tubo([0, 0, 0], [0, -0.46, tras ? 0.1 : -0.04], 0.14, 0.12, aco),
-    { g: cil(0.03, 0.03, 0.4, 6), cor: det, pos: [0.1, -0.23, tras ? 0.08 : 0.0], rot: [tras ? 0.22 : -0.09, 0, 0] },
-    { g: caixaRedonda(0.3, 0.14, 0.4, 0.06), cor: escuro, pos: [0, -0.52, tras ? 0.04 : -0.14] },
-    { g: cone(0.035, 0.16, 4), cor: osso, pos: [0.09, -0.54, tras ? -0.2 : -0.38], rot: [-1.8, 0, 0] },
-    { g: cone(0.035, 0.16, 4), cor: osso, pos: [0, -0.54, tras ? -0.2 : -0.38], rot: [-1.8, 0, 0] },
-    { g: cone(0.035, 0.16, 4), cor: osso, pos: [-0.09, -0.54, tras ? -0.2 : -0.38], rot: [-1.8, 0, 0] },
-  ];
+  const menosQ = [-Q[0], -Q[1], -Q[2]];
+  const corpo = mover(unir([tronco, rabo, orelha(1), orelha(-1), queixo, ...duras]), menosQ), pelo = mover(pelagem([tronco, rabo], 0.06, 1.22), menosQ);
+  const luz = mover(unir([peca(esf(0.032), 0xffffff, [0.163, 1.137, -1.558]), peca(esf(0.032), 0xffffff, [-0.163, 1.137, -1.558]), peca(new THREE.BoxGeometry(0.045, 0.028, 0.02), 0xffffff, [0, 0.728, -1.0], [0.18, 0, 0])]), menosQ);
+  const ref = [0, 0, -1];
+  const garras = (z, y) => [-0.085, -0.043, 0, 0.043, 0.085].map(x => peca(cone(0.016, 0.1, 5), GA, [x, y, z - Math.abs(x) * -0.12], [-1.72, 0, 0]));
+  const fCima = pele([
+    { p: [0, 0.16, 0], rx: 0.16, ryT: 0.19, ryB: 0.2, c: L }, { p: [0, -0.08, 0], rx: 0.165, ryT: 0.19, ryB: 0.2, cT: L, cL: L, cB: PE },
+    { p: [0, -0.3, 0.02], rx: 0.14, ryT: 0.15, ryB: 0.16, c: PE }, { p: [0, -0.5, 0.03], rx: 0.12, ryT: 0.125, ryB: 0.13, c: PE }, { p: [0, -0.53, 0.03], rx: 0.03, c: PE },
+  ], { seg: 12, ref, semente: 31 });
+  const fBaixo = pele([
+    { p: [0, 0.04, 0], rx: 0.12, ry: 0.125, c: PE }, { p: [0, -0.2, -0.01], rx: 0.105, ry: 0.11, c: PE }, { p: [0, -0.35, -0.03], rx: 0.1, ry: 0.105, c: PE },
+    { p: [0, -0.42, -0.07], rx: 0.13, ryT: 0.19, ryB: 0.1, c: PE }, { p: [0, -0.452, -0.08], rx: 0.125, ryT: 0.19, ryB: 0.09, cT: PE, cL: PE, cB: PR }, { p: [0, -0.46, -0.08], rx: 0.03, c: PR },
+  ], { seg: 12, ref, semente: 33 });
+  const tCima = pele([
+    { p: [0, 0.16, 0], rx: 0.17, ryT: 0.23, ryB: 0.23, c: L }, { p: [0, -0.08, -0.03], rx: 0.19, ryT: 0.24, ryB: 0.25, cT: L, cL: L, cB: PE },
+    { p: [0, -0.28, -0.08], rx: 0.15, ryT: 0.17, ryB: 0.18, c: PE }, { p: [0, -0.44, -0.12], rx: 0.125, ryT: 0.13, ryB: 0.14, c: PE }, { p: [0, -0.47, -0.125], rx: 0.03, c: PE },
+  ], { seg: 12, ref, semente: 35 });
+  const tBaixo = pele([
+    { p: [0, 0.04, -0.005], rx: 0.125, ry: 0.13, c: PE }, { p: [0, -0.16, 0.06], rx: 0.11, ry: 0.115, c: PE }, { p: [0, -0.3, 0.09], rx: 0.1, ry: 0.1, c: PE },
+    { p: [0, -0.42, 0.05], rx: 0.105, ryT: 0.12, ryB: 0.1, c: PE }, { p: [0, -0.465, -0.01], rx: 0.13, ryT: 0.21, ryB: 0.12, c: PE }, { p: [0, -0.492, -0.02], rx: 0.125, ryT: 0.21, ryB: 0.11, cT: PE, cL: PE, cB: PR }, { p: [0, -0.5, -0.02], rx: 0.03, c: PR },
+  ], { seg: 12, ref, semente: 37 });
+  const parte = (peleG, extra, alt) => ({ pele: unir([peleG, ...extra]), pelo: pelagem([peleG], alt, 1.12) });
   return cache.urso = {
-    quadril: Q, corpo: juntar(corpo), luz: juntar(luz),
+    quadril: Q, corpo, pelo, luz, corLuz: 0xff2a10, escala: 1,
     pernas: [
-      { x: -0.4, y: 1.18, z: -0.56, cima: juntar(cima(false)), baixo: juntar(baixo(false)), frente: true },
-      { x: 0.4, y: 1.18, z: -0.56, frente: true },
-      { x: -0.38, y: 1.08, z: 0.72, cima: juntar(cima(true)), baixo: juntar(baixo(true)), frente: false },
-      { x: 0.38, y: 1.08, z: 0.72, frente: false },
+      { x: -0.27, y: 0.96, z: -0.58, frente: true, joelho: [0, -0.5, 0.03], cima: parte(fCima, [], 0.045), baixo: parte(fBaixo, garras(-0.27, -0.44), 0.03) },
+      { x: 0.27, y: 0.96, z: -0.58, frente: true },
+      { x: -0.27, y: 0.94, z: 0.62, frente: false, joelho: [0, -0.44, -0.12], cima: parte(tCima, [], 0.045), baixo: parte(tBaixo, garras(-0.235, -0.48), 0.03) },
+      { x: 0.27, y: 0.94, z: 0.62, frente: false },
     ],
-    joelho: -0.53, corLuz: 0xff3a14,
   };
 }
 
 function montar(G) {
-  if (!_mat) _mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.62, map: tex.riscos() });
+  texturas();
   const g = new THREE.Group(), f = new THREE.Group(); f.scale.setScalar(G.escala || 1); g.add(f);
   const corpo = new THREE.Group(); corpo.position.set(...G.quadril); f.add(corpo);       // tronco, cabeça e pernas da frente giram em volta do quadril
-  corpo.add(new THREE.Mesh(G.corpo, _mat));
+  const pelo = (geo) => { const m = new THREE.Mesh(geo, _mPelo); m.userData.semSombra = true; return m; };
+  corpo.add(new THREE.Mesh(G.corpo, _mPele), pelo(G.pelo));
   const luzMat = new THREE.MeshBasicMaterial({ color: G.corLuz, fog: false });
   corpo.add(new THREE.Mesh(G.luz, luzMat));
   const pernas = [];
-  let gc = null, gb = null;
+  let mod = null;
   for (const p of G.pernas) {
-    if (p.cima) { gc = p.cima; gb = p.baixo; }
+    if (p.cima) mod = p;
     const q = new THREE.Group(), j = new THREE.Group();
-    q.add(new THREE.Mesh(gc, _mat)); j.position.y = G.joelho; j.add(new THREE.Mesh(gb, _mat)); q.add(j);
+    q.add(new THREE.Mesh(mod.cima.pele, _mPele), pelo(mod.cima.pelo));
+    j.position.set(...mod.joelho); j.add(new THREE.Mesh(mod.baixo.pele, _mPele), pelo(mod.baixo.pelo)); q.add(j);
     if (p.frente) { q.position.set(p.x - G.quadril[0], p.y - G.quadril[1], p.z - G.quadril[2]); corpo.add(q); }
     else { q.position.set(p.x, p.y, p.z); f.add(q); }
     pernas.push({ q, j, frente: p.frente, lado: Math.sign(p.x) });

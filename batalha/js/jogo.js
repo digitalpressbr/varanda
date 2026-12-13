@@ -1931,14 +1931,14 @@ function criarBicho(x, z, classe) {
   const g = lobo ? criarLoboRobo() : criarUrsoRobo();
   _pt.x = x; _pt.z = z; mundo.limitar(_pt, lobo ? 0.6 : 1.1);
   const d = {
-    tipo: 'drone', classe, chao: true, bicho: true, raio: lobo ? 0.62 : 1.0, g, pos: new THREE.Vector3(_pt.x, lobo ? 0.92 : 1.25, _pt.z), energia: cfg.energia, cfg,
+    tipo: 'drone', classe, chao: true, bicho: true, raio: lobo ? 0.62 : 1.0, g, pos: new THREE.Vector3(_pt.x, lobo ? 0.92 : 1.08, _pt.z), energia: cfg.energia, cfg,
     estado: 'vindo', t: 0, tTotal: 1, vel: new THREE.Vector3(), flash: 0, ativo: true, bob: 0, espera: 0.3 + Math.random() * 0.7, yaw: 0, passo: Math.random() * 6,
-    lado: Math.random() < 0.5 ? -1 : 1, zig: Math.random() * 6, golpeFeito: false, dirx: 0, dirz: -1, alto: 0, erguido: 0, base: lobo ? 0.92 : 1.25,
-    esf: lobo ? [{ dy: 0, r: 0.55 }, { dy: 0.36, r: 0.34 }] : [{ dy: 0, r: 0.85 }, { dy: 0.55, r: 0.55 }, { dy: -0.6, r: 0.5 }],
+    lado: Math.random() < 0.5 ? -1 : 1, zig: Math.random() * 6, golpeFeito: false, dirx: 0, dirz: -1, alto: 0, erguido: 0, base: lobo ? 0.92 : 1.08,
+    esf: lobo ? [{ dy: 0, r: 0.55 }, { dy: 0.36, r: 0.34 }] : [{ dy: 0, r: 0.82 }, { dy: 0.42, r: 0.5 }, { dy: -0.55, r: 0.45 }],
   };
   g.position.set(d.pos.x, 0, d.pos.z);
   d.yaw = Math.atan2(-(jog.pos.x - d.pos.x), -(jog.pos.z - d.pos.z)); g.rotation.y = d.yaw;
-  cena.add(g); sombra(g); criarBlob(g, lobo ? 0.7 : 1.3);
+  cena.add(g); sombra(g); g.traverse(n => { if (n.userData.semSombra) n.castShadow = false; }); criarBlob(g, lobo ? 0.7 : 1.3);
   drones.push(d);
   return d;
 }
