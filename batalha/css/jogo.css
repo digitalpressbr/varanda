@@ -226,7 +226,6 @@ body.noTanque #btAtirarE { bottom: calc(var(--sa-b) + 46vh); }
 #listaJogadores button .dadosJog i { font-style: normal; font-size: 0.6em; font-weight: 600; opacity: 0.9; }
 #listaJogadores button .dadosJog i.pos { color: #ffd54f; opacity: 1; font-weight: 800; }
 #listaJogadores button.ultimo { border-color: #ffd54f; }
-#tituloNovo { margin: 0 0 0.6vh; }
 /* a caixa da escolha do jogador deixa livre o lado do ranking */
 #telaNome .caixaTela { max-width: min(92vw, calc(100vw - 2 * (var(--u) * 27 + 4vw))); overflow-x: hidden; }
 #telaNome .linhaNome { max-width: 100%; }
@@ -246,9 +245,22 @@ body.noTanque #btAtirarE { bottom: calc(var(--sa-b) + 46vh); }
 #btEntrarNome { padding: 1vh 2.4vw; border-radius: 12px; border: 2px solid rgba(255,255,255,0.6); background: linear-gradient(180deg, #ff8a3d, #d65516);
   box-shadow: 0 4px 0 #7a2a06; font-size: calc(var(--u) * 2.4); font-weight: 800; }
 #erroNome { color: #ffb4a0; min-height: 1.2em; }
-#btSouEu { display: block; margin: 0.4vh auto 1vh; padding: 1.2vh 2.6vw; border-radius: 12px; border: 2px solid #ffd54f; background: linear-gradient(180deg, #43a047, #2e7d32);
-  box-shadow: 0 4px 0 #14401a; color: #fff; font: inherit; font-size: calc(var(--u) * 2.4); font-weight: 800; }
-#btSouEu.oculto { display: none; }
+#erroLista { color: #ffb4a0; min-height: 1.2em; margin: 0.4vh 0; }
+/* escolha do jogador, igual aos outros jogos: JÁ JOGUEI (lista de nomes) ou SOU NOVO (cadastrar) */
+.duasNome { display: flex; gap: 2vw; justify-content: center; margin: 1.6vh 0; }
+.grandeNome, #btNovoDaLista { display: flex; flex-direction: column; align-items: center; gap: 0.4vh; padding: 2.2vh 3vw; border-radius: 16px; border: 2px solid rgba(255,255,255,0.65);
+  color: #fff; font-size: calc(var(--u) * 3); font-weight: 900; box-shadow: 0 5px 0 rgba(0,0,0,0.45); }
+.grandeNome small, #btNovoDaLista small { font-size: 0.5em; font-weight: 600; opacity: 0.92; }
+.grandeNome.verde { background: linear-gradient(180deg, #43a047, #2e7d32); }
+.grandeNome.azul, #btNovoDaLista { background: linear-gradient(180deg, #2f8fd6, #1a5f9e); }
+#btNovoDaLista { margin: 0.6vh auto 1vh; padding: 1.1vh 2.6vw; font-size: calc(var(--u) * 2.2); flex-direction: row; gap: 1vw; align-items: baseline; }
+#vLista #listaJogadores { max-height: 40vh; overflow-y: auto; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: rgba(255,213,79,0.6) transparent; padding: 0.4vh 0.4vw 0.8vh; margin-bottom: 0.6vh; }
+#listaJogadores button { touch-action: pan-y; }
+#listaJogadores button.deFora { background: linear-gradient(180deg, #3a4a3a, #243024); min-width: calc(var(--u) * 16); }
+#listaJogadores button.deFora .rosto { background: linear-gradient(180deg, #cfd8dc, #90a4ae); }
+#listaJogadores p { width: 100%; font-size: calc(var(--u) * 1.7); opacity: 0.9; margin: 1vh 0; }
+#buscaNome { font: inherit; font-size: calc(var(--u) * 2); font-weight: 700; padding: 0.8vh 1.2vw; border-radius: 12px; border: 2px solid #fff; width: calc(var(--u) * 24); margin-bottom: 1vh;
+  background: #fff; color: #14210f; user-select: text; -webkit-user-select: text; touch-action: manipulation; }
 #telaInicio .botoes { gap: 1.1vh; }
 #telaInicio .botoes button { padding: 0.9vh 2vw; }
 #telaPausa .botoes { gap: 1.1vh; }

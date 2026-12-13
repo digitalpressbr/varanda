@@ -42,3 +42,8 @@ export async function guardar(nome, dono, progresso) {
   try { return (await chamar('bf_guardar', { p_nome: nome, p_dono: dono, p_progresso: progresso })) === true; }
   catch (e) { return null; }
 }
+// nomes de todos os jogadores [{ nome, pontos, fases }] para a lista "Toque no seu nome", ou null sem internet
+export async function nomes() {
+  try { const r = await chamar('bf_nomes'); return Array.isArray(r) ? r.map(l => ({ nome: String(l.nome || ''), pontos: l.pontos || 0, fases: l.fases || 0 })).filter(l => l.nome) : null; }
+  catch (e) { return null; }
+}

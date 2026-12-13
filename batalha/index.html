@@ -169,17 +169,30 @@
 
 <div id="telaNome" class="tela oculto">
   <div class="caixaTela">
-    <h2 id="tituloNome">Quem vai jogar?</h2>
-    <p id="tituloJogadores" class="pequena oculto">Toque no seu jogador para continuar de onde parou:</p>
-    <div id="listaJogadores"></div>
-    <p id="tituloNovo" class="pequena oculto">Outro jogador:</p>
-    <div class="linhaNome">
-      <input id="campoNome" type="text" maxlength="14" placeholder="Seu nome" autocomplete="off" autocapitalize="words" enterkeyhint="go">
-      <button id="btEntrarNome">Entrar</button>
+    <div id="vEscolha">
+      <h2 id="tituloEscolha">Você já jogou aqui?</h2>
+      <div class="duasNome">
+        <button id="btJaJoguei" class="grandeNome verde">JÁ JOGUEI<small>Escolher meu nome</small></button>
+        <button id="btSouNovo" class="grandeNome azul">SOU NOVO<small>Cadastrar meu nome</small></button>
+      </div>
+      <p id="obsEscolha" class="pequena"></p>
     </div>
-    <p id="erroNome" class="pequena"></p>
-    <button id="btSouEu" class="oculto"></button>
-    <p id="obsNome" class="pequena">O jogo fica salvo neste aparelho. O nome aparece no ranking e não pode ser igual ao de outro jogador.</p>
+    <div id="vLista" class="oculto">
+      <h2>Toque no seu nome</h2>
+      <input id="buscaNome" class="oculto" type="text" maxlength="14" placeholder="Procurar nome" autocomplete="off" enterkeyhint="search">
+      <div id="listaJogadores"></div>
+      <p id="erroLista" class="pequena"></p>
+      <button id="btNovoDaLista">SOU NOVO<small>Cadastrar meu nome</small></button>
+    </div>
+    <div id="vNovo" class="oculto">
+      <h2 id="tituloNome">Qual é o seu nome?</h2>
+      <div class="linhaNome">
+        <input id="campoNome" type="text" maxlength="14" placeholder="Seu nome" autocomplete="off" autocapitalize="words" enterkeyhint="go">
+        <button id="btEntrarNome">JOGAR</button>
+      </div>
+      <p id="erroNome" class="pequena"></p>
+      <p id="obsNome" class="pequena"></p>
+    </div>
     <div class="botoes"><button id="btVoltarNome" class="oculto">Voltar</button><button id="btOutrosJogos" class="oculto">Voltar para os jogos</button></div>
   </div>
   <div class="assinatura"><img src="img/digitalpress.png" alt="Digital Press BR"> Desenvolvido por Digital Press BR</div>
