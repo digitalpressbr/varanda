@@ -3,7 +3,7 @@
 // "implementada: false" = fase planejada, ainda em construção.
 // "referencia" = imagem de consulta em Jogos\cameraman-referencias (fora do jogo; ver docs/referencias-visuais.md).
 
-export const VERSAO = '0.14.1';
+export const VERSAO = '0.15.0';
 
 export const BASE = {
   energiaJogador: 100,
@@ -77,7 +77,7 @@ export function dificuldadeDaFase(n) {
 }
 export const PONTOS = {
   robo: 100, roboGolpe: 150, roboAliado: 40,   // robô derrubado com tiro / com o golpe de perto / pelo aliado
-  soldado: 150, atirador: 200,                 // soldado-robô a pé / atirador escondido atrás da árvore
+  soldado: 150, atirador: 200, escudeiro: 200, // soldado-robô a pé / atirador escondido atrás da árvore / robô de escudo
   chefe: 1000, chefePorFase: 250,
   vida: 300,                     // por vida que sobrou no fim
   pontariaMax: 1000,             // 100% dos tiros no alvo
@@ -170,11 +170,11 @@ export const FASES = [
     tempoAlvo: 860, estrelas: [8700, 11200],
   },
   {
-    numero: 5, referencia: 'fase-05-tv-man-espadachim.webp', implementada: false,
+    numero: 5, referencia: 'fase-05-tv-man-espadachim.webp', implementada: true,
     chefe: 'TV Man Espadachim',
-    resumo: 'Tem dois emissores de laser e uma espada grande. Ataca girando e rebate os tiros quando se defende.',
+    resumo: 'Tem dois lasers nos ombros e uma espada grande. Quando ele gira a espada, corra para longe. Quando a espada fica AZUL, ele rebate os tiros: pare de atirar e espere.',
     lugar: 'Floresta nevada',
-    // floresta coberta de neve (cenário já pronto; a fase ainda está em construção). Na neve nada pega fogo:
+    // floresta coberta de neve, com um lago congelado no caminho (no gelo o jogador escorrega). Na neve nada pega fogo:
     // o raio só derruba a árvore. As árvores continuam verdes por baixo da neve.
     cenario: {
       ceu: 0xbfd0e2, nevoa: 0xdde6f0, chao: 0xe8eef6, caminho: 0xb9bec6, neve: true,
@@ -188,42 +188,50 @@ export const FASES = [
         etapas: [{ p: 0, chuva: 0.7, escuro: 0.6, raios: 0 }, { p: 0.5, chuva: 1, escuro: 0.9, raios: 0 }, { p: 1, chuva: 0.5, escuro: 0.5, raios: 0 }],
       },
     },
-    inimigos: { energia: 54, velocidade: 7.3, dano: 16, maxSimultaneos: 6 },
+    // voadores dos dois tipos, soldados, atiradores e o robô de escudo (só leva tiro quando baixa o escudo para atirar)
+    inimigos: { tipo: 'misto', energia: 54, velocidade: 7.4, dano: 14, maxSimultaneos: 6 },
+    soldado: { energia: 72, velocidade: 3.7, dano: 10, velocidadeTiro: 17.5, tiros: 3 },
+    atirador: { energia: 60, dano: 12, velocidadeTiro: 19.5, giro: 1.14, pausa: 2.3 },
+    escudeiro: { energia: 80, velocidade: 3.0, dano: 11, velocidadeTiro: 17, tiros: 2 },
+    chefeTipo: 'espadachim',
+    // dano = cada laser; danoGiro = cada vez que a espada girando pega; danoRebate = tiro rebatido na defesa
+    chefeDados: { energia: 2300, dano: 17, danoGiro: 20, danoRebate: 7, velocidadeTiro: 20, velocidadeGiro: 5.1, alcanceGiro: 5.5, blindagem: 0.42 },
+    tempoAlvo: 940, estrelas: [9800, 12600],
   },
   {
     numero: 6, referencia: 'fase-06-gigante-das-lanternas.png', implementada: false,
     chefe: 'Gigante das Lanternas',
     resumo: 'Robô grande com lanternas e quatro televisores. Solta uma luz que atrapalha a visão e depois dá um soco.',
     cenario: { ceu: 0x6f7f9c, nevoa: 0x6f7d78, chao: 0x44582b, caminho: 0x6e5640 },
-    inimigos: { energia: 56, velocidade: 7.4, dano: 16, maxSimultaneos: 6 },
+    inimigos: { energia: 58, velocidade: 7.5, dano: 15, maxSimultaneos: 6 },
   },
   {
     numero: 7, referencia: null, implementada: false,
     chefe: 'TV Man Transformador',
     resumo: 'Parece uma caixa de som e ataca de perto com duas espadas laser.',
     cenario: { ceu: 0x8fa7bd, nevoa: 0x8ea486, chao: 0x4d652f, caminho: 0x795e43 },
-    inimigos: { energia: 58, velocidade: 7.5, dano: 17, maxSimultaneos: 7 },
+    inimigos: { energia: 61, velocidade: 7.6, dano: 16, maxSimultaneos: 7 },
   },
   {
     numero: 8, referencia: null, implementada: false,
     chefe: 'Titã Cameraman',
     resumo: 'Cameraman gigante que voa e ataca com lança-chamas, golpes de braço e tiros.',
     cenario: { ceu: 0xd4a27a, nevoa: 0xb59a7c, chao: 0x56622d, caminho: 0x83654a },
-    inimigos: { energia: 60, velocidade: 7.6, dano: 17, maxSimultaneos: 7 },
+    inimigos: { energia: 64, velocidade: 7.7, dano: 17, maxSimultaneos: 7 },
   },
   {
     numero: 9, referencia: null, implementada: false,
     chefe: 'TV Man Comandante',
     resumo: 'Chama robôs voadores que atiram. Vencer o comandante desliga todos eles.',
     cenario: { ceu: 0x7d8fb0, nevoa: 0x7f9180, chao: 0x48602c, caminho: 0x735a41 },
-    inimigos: { energia: 62, velocidade: 7.7, dano: 18, maxSimultaneos: 7 },
+    inimigos: { energia: 67, velocidade: 7.8, dano: 18, maxSimultaneos: 7 },
   },
   {
     numero: 10, referencia: 'fase-10-tita-speakerman.png', implementada: false,
     chefe: 'Titã Speakerman',
     resumo: 'Chefe final preto e vermelho, com caixas de som e uma guitarra-machado que divide o campo com uma barreira.',
     cenario: { ceu: 0x5b4a5e, nevoa: 0x6b5a5a, chao: 0x403f28, caminho: 0x5e4a3a },
-    inimigos: { energia: 66, velocidade: 7.8, dano: 19, maxSimultaneos: 8 },
+    inimigos: { energia: 70, velocidade: 7.9, dano: 19, maxSimultaneos: 8 },
     mensagemFinal: 'Parabéns, Theo! Você salvou a floresta!',
   },
 ];

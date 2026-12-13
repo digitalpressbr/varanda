@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mat, caixaRedonda } from './modelos.js';
 import { tex } from './texturas.js';
+import { criarEscudoEnergia } from './modelos5.js';
 
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const EIXO_Y = new THREE.Vector3(0, 1, 0);
@@ -46,6 +47,7 @@ function tubo(a, b, r1, r2, cor, seg = 8) {
 const TIPOS = {
   soldado: { arm: 0x8794a2, arm2: 0xb4bec8, esc: 0x2a2e35, det: 0xe07a22, luz: 0xff6a2a },
   atirador: { arm: 0x6f8450, arm2: 0x98aa72, esc: 0x2a2f22, det: 0xc9b458, luz: 0xff4a3a },
+  escudeiro: { arm: 0xd6dee8, arm2: 0xf2f6fa, esc: 0x2a3038, det: 0x2f8fe6, luz: 0x49c8ff },      // armadura branca de neve, com escudo de energia
 };
 const cacheSoldado = {};
 let _matSoldado = null, _gMira = null, _mMira = null;
@@ -130,6 +132,7 @@ export function criarSoldado(tipo = 'soldado') {
   const mira = new THREE.Mesh(_gMira, _mMira); mira.position.set(0.1, 1.36, -0.99); mira.visible = false; mira.frustumCulled = false; mira.castShadow = false;
   f.add(mira);
   g.userData = { fig: f, pernaE, pernaD, joelhoE, joelhoD, luzMat, corLuz: C.luz, mira, boca: new THREE.Vector3(0.1, 1.36, -1.0) };
+  if (tipo === 'escudeiro') { const e = criarEscudoEnergia(); e.position.set(-0.06, 1.28, -0.66); f.add(e); g.userData.escudo = e; }
   return g;
 }
 

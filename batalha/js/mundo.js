@@ -207,7 +207,63 @@ export const DESENHO_FASE4 = {
     { gatilhoZ: -200, n: 2, x: 2, z: -220, soldados: 2, atiradores: [11] },
   ],
 };
-export const DESENHOS = { 1: DESENHO_FASE1, 2: DESENHO_FASE2, 3: DESENHO_FASE3, 4: DESENHO_FASE4 };
+// Fase 5: floresta de neve. A trilha passa por cima de um lago congelado (no gelo o jogador escorrega), depois um raio
+// derruba uma árvore e fecha um dos dois lados (na neve a árvore cai sem pegar fogo). Robôs de escudo aparecem a partir do lago.
+export const DESENHO_FASE5 = {
+  formas: [
+    c(0, 0, 8), s(0, 0, -6, -28, 4.4), c(-6, -36, 12),                                               // 1ª clareira (jipe capotado)
+    s(-6, -36, 4, -60, 4.4), c(4, -78, 17),                                                          // lago congelado
+    s(4, -78, -4, -106, 4.6), c(-4, -113, 11),                                                       // clareira do tanque
+    s(-4, -113, 0, -134, 4.6), c(0, -138, 8),
+    s(0, -138, -14, -154, 4.6), s(-14, -154, -14, -178, 4.6), s(-14, -178, 0, -194, 4.6),            // lado esquerdo
+    s(0, -138, 14, -154, 4.6), s(14, -154, 14, -178, 4.6), s(14, -178, 0, -194, 4.6),                // lado direito
+    c(0, -194, 9), s(0, -194, -4, -214, 4.8), c(-4, -221, 12),                                       // 3ª clareira (jipe capotado)
+    s(-4, -221, 0, -245, 5), s(0, -245, 0, -253, 5), c(0, -271, 25),
+  ],
+  inicio: { x: 0, z: 3 },
+  tanque: { x: -11, z: -116, rumo: 0 },
+  checkpoints: [{ x: 0, z: 3 }, { x: -5, z: -25 }, { x: 3, z: -58 }, { x: 1, z: -97 }, { x: -1, z: -131 }, { x: 0, z: -192 }, { x: -3, z: -211 }],
+  entradaArena: { x: 0, z: -247 },
+  arena: { x: 0, z: -271, r: 25 },
+  gelo: [{ x: 4, z: -78, r: 12.5 }],
+  bifurcacao: {
+    tipo: 'raio', gatilhoZ: -123,
+    arvores: [
+      { x: -12.54, z: -143.98, ang: 0.718, ramo: 'esquerdo' },
+      { x: 12.54, z: -143.98, ang: Math.PI - 0.718, ramo: 'direito' },
+    ],
+  },
+  arvoresDecorativas: [{ x: 10, z: -207, ang: 0, gatilhoZ: -195 }],
+  // árvores grossas (esconderijo dos atiradores): 0-2 na 1ª clareira, 3 e 4 na beira do lago, 5 na do tanque, 6 e 7 nos lados, 8-11 na 3ª
+  arvoresGrossas: [
+    { x: -13, z: -34 }, { x: 0, z: -32 }, { x: -9, z: -45 },
+    { x: -10, z: -72 }, { x: 17, z: -86 },
+    { x: 3, z: -116 },
+    { x: -17, z: -166 }, { x: 17, z: -166 },
+    { x: -12, z: -215 }, { x: 4, z: -214 }, { x: 2, z: -228 }, { x: -11, z: -226 },
+  ],
+  jipes: [{ x: -3, z: -41, ang: 0.6 }, { x: -1, z: -224, ang: -0.5 }, { x: 11, z: -264, ang: 1.1 }],
+  // pedras grandes na arena: abrigo contra os lasers (contra a espada girando não adiantam: é correr para longe)
+  pedras: [{ x: -11, z: -260 }, { x: 12, z: -282 }, { x: -12, z: -283 }, { x: 0, z: -257 }].map((p, i) => ({ ...p, r: 1.7 + (i % 3) * 0.15 })),
+  caixas: [
+    { tipo: 'ak', x: 2, z: -9 }, { tipo: 'ak', x: -10, z: -34 }, { tipo: 'ak', x: -2, z: -47 }, { tipo: 'ak', x: 4, z: -66 }, { tipo: 'ak', x: 12, z: -84 },
+    { tipo: 'ak', x: 0, z: -98 }, { tipo: 'canhao', x: -8, z: -110 }, { tipo: 'ak', x: -1, z: -120 }, { tipo: 'ak', x: 0, z: -136 },
+    { tipo: 'ak', x: -14, z: -159 }, { tipo: 'ak', x: 14, z: -159 }, { tipo: 'canhao', x: -13, z: -175 }, { tipo: 'canhao', x: 13, z: -175 },
+    { tipo: 'ak', x: 0, z: -193 }, { tipo: 'ak', x: -9, z: -218 }, { tipo: 'ak', x: 1, z: -220 }, { tipo: 'ak', x: -2, z: -239 },
+    { tipo: 'ak', x: -17, z: -265 }, { tipo: 'ak', x: 17, z: -267 }, { tipo: 'ak', x: -6, z: -289 }, { tipo: 'ak', x: 8, z: -253 },
+    { tipo: 'canhao', x: -15, z: -277 }, { tipo: 'canhao', x: 16, z: -279 },
+  ],
+  // em cada onda: "n" voadores, "soldados" a pé, "escudos" (robôs de escudo) e os atiradores (número da árvore grossa)
+  ondas: [
+    { gatilhoZ: -14, n: 1, x: -6, z: -38, soldados: 1, atiradores: [0] },
+    { gatilhoZ: -52, n: 2, x: 4, z: -80, soldados: 1, escudos: 1, atiradores: [3] },
+    { gatilhoZ: -92, n: 1, x: -4, z: -114, escudos: 1, atiradores: [5] },
+    { gatilhoZ: -142, n: 2, x: 0, z: -168, soldados: 2, atiradores: [6, 7] },
+    { gatilhoZ: -184, n: 2, x: -4, z: -221, soldados: 1, escudos: 1, atiradores: [8, 9] },
+    { gatilhoZ: -216, n: 2, x: -2, z: -237, soldados: 1, escudos: 1, atiradores: [11] },
+  ],
+};
+export const DESENHOS = { 1: DESENHO_FASE1, 2: DESENHO_FASE2, 3: DESENHO_FASE3, 4: DESENHO_FASE4, 5: DESENHO_FASE5 };
 
 function pontoNoSegmento(px, pz, f, out) {
   const dx = f.bx - f.ax, dz = f.bz - f.az;
@@ -790,6 +846,22 @@ export function criarMundo(cena, fase, qualidade) {
     }
     mundo.objetos.add(g);
   }
+
+  // ---------------- lago congelado: placa de gelo lisa (em cima dela o jogador escorrega) com a beirada de neve
+  mundo.gelos = D.gelo || [];
+  for (const G of mundo.gelos) {
+    const mGelo = new THREE.MeshStandardMaterial({ map: tex.gelo(), color: 0xd4ecf7, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.94, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const placa = new THREE.Mesh(new THREE.CircleGeometry(G.r, 44), mGelo);
+    placa.rotation.x = -Math.PI / 2; placa.position.set(G.x, 0.03, G.z); placa.receiveShadow = true; mundo.objetos.add(placa);
+    const mBeira = new THREE.MeshLambertMaterial({ color: 0xf6f9fc });
+    for (let i = 0; i < 26; i++) {                                // montinhos de neve em volta, de tamanhos diferentes
+      const a = i / 26 * Math.PI * 2 + rnd() * 0.12, rr = G.r + 0.25 + rnd() * 0.5, tam = 0.7 + rnd() * 0.7;
+      const mo = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), mBeira);
+      mo.position.set(G.x + Math.cos(a) * rr, -0.05, G.z + Math.sin(a) * rr); mo.scale.set(tam * 1.3, 0.3 + rnd() * 0.16, tam); mo.rotation.y = a;
+      mo.receiveShadow = true; mundo.objetos.add(mo);
+    }
+  }
+  mundo.noGelo = (x, z) => { for (const G of mundo.gelos) if (Math.hypot(x - G.x, z - G.z) < G.r - 0.3) return true; return false; };
 
   // ---------------- marcos de checkpoint (poste com luz)
   mundo.marcos = D.checkpoints.map(cp => {

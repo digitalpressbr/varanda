@@ -372,6 +372,25 @@ tex.nevePisada = () => unica('nevePisada', () => {
   });
   return pronta(c, { aniso: 8 });
 });
+// gelo do lago: azul-claro, com manchas brancas de neve soprada, rachaduras e riscos
+tex.gelo = () => unica('gelo', () => {
+  const n = 512, r = semente(91);
+  const c = pintar(n, esticar(fbm(n, r), 0.2, 0.8), [[150, 190, 214], [176, 210, 230], [202, 228, 242], [232, 244, 250]], (x) => {
+    for (let i = 0; i < 30; i++) { x.fillStyle = `rgba(255,255,255,${0.1 + r() * 0.16})`; x.beginPath(); x.ellipse(r() * n, r() * n, 14 + r() * 46, 5 + r() * 16, r() * 3, 0, 6.3); x.fill(); }
+    x.lineCap = 'round';
+    for (let i = 0; i < 16; i++) {                                 // rachaduras: linha quebrada com um ou dois ramos
+      let px = r() * n, py = r() * n, ang = r() * 6.3;
+      x.strokeStyle = `rgba(255,255,255,${0.45 + r() * 0.35})`; x.lineWidth = 0.8 + r() * 1.2; x.beginPath(); x.moveTo(px, py);
+      for (let k = 0; k < 7; k++) { ang += (r() - 0.5) * 1.1; px += Math.cos(ang) * (12 + r() * 22); py += Math.sin(ang) * (12 + r() * 22); x.lineTo(px, py); }
+      x.stroke();
+    }
+    for (let i = 0; i < 90; i++) {                                 // riscos finos
+      const px = r() * n, py = r() * n, ang = r() * 6.3, L = 6 + r() * 26;
+      x.strokeStyle = `rgba(255,255,255,${0.12 + r() * 0.2})`; x.lineWidth = 0.6; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(ang) * L, py + Math.sin(ang) * L); x.stroke();
+    }
+  });
+  return pronta(c, { aniso: 8 });
+});
 // copia a textura de uma árvore e põe neve na parte de cima de cada camada de galhos (os galhos continuam verdes por baixo)
 function nevar(base, nome, forca = 1) {
   return unica(nome, () => {

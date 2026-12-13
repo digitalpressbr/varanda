@@ -218,6 +218,29 @@ export const tocar = {
     tom({ f1: 500, f2: 520, dur: 0.1, vol: 0.2, tipo: 'square', inicio: 0.24 });
   },
   desvio() { ruido({ dur: 0.22, f: 600, f2: 2600, q: 1.4, vol: 0.3 }); },
+  // fase 5: espada cortando o ar, espada cravando no chão, defesa ligando e tiro batendo no escudo ou na espada
+  espada(d = 0) {
+    const v = longe(d);
+    ruido({ dur: 0.34, f: 700, f2: 3200, q: 1.6, vol: 0.34 * v });
+    tom({ f1: 520, f2: 1500, dur: 0.3, vol: 0.07 * v, tipo: 'sawtooth' });
+  },
+  espadaCrava(d = 0) {
+    const v = longe(d);
+    tom({ f1: 1500, f2: 700, dur: 0.32, vol: 0.2 * v, tipo: 'triangle' });
+    ruido({ dur: 0.16, f: 1800, q: 1, vol: 0.4 * v });
+    tom({ f1: 320, f2: 110, dur: 0.22, vol: 0.4 * v, tipo: 'triangle', dist: true });
+  },
+  defesa() {
+    tom({ f1: 500, f2: 1400, dur: 0.4, vol: 0.2, tipo: 'sine' });
+    tom({ f1: 750, f2: 2100, dur: 0.4, vol: 0.12, tipo: 'triangle', inicio: 0.05 });
+    tom({ f1: 1400, f2: 1400, dur: 0.16, vol: 0.14, tipo: 'square', inicio: 0.42 });
+  },
+  rebate(d = 0) {
+    const v = longe(d);
+    tom({ f1: 2300 + Math.random() * 500, f2: 1500, dur: 0.11, vol: 0.24 * v, tipo: 'triangle' });
+    tom({ f1: 3400, f2: 2900, dur: 0.07, vol: 0.1 * v, tipo: 'sine' });
+    ruido({ dur: 0.05, f: 3600, q: 1.6, vol: 0.18 * v });
+  },
   golpe() { ruido({ dur: 0.16, f: 500, f2: 2000, q: 1.2, vol: 0.3 }); },
   impacto() {
     tom({ f1: 280, f2: 90, dur: 0.11, vol: 0.4, tipo: 'triangle', dist: true });
