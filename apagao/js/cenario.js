@@ -12,7 +12,8 @@ export function fundo(lugar, quem, escuro) {
   }
   const p = $('pessoa'); if (quem) p.style.backgroundImage = `url(img/pessoa-${quem}.webp)`; p.classList.toggle('viva', !!quem);
 }
-export function raio(forte) { const r = $('raio'); r.classList.add('agora'); setTimeout(() => r.classList.remove('agora'), 130); setTimeout(() => som.efeito('trovao', forte ? .9 : .45), forte ? 150 : 900); }
+// perto = raio que cai ao lado: clarão duplo e estalo quase junto
+export function raio(forte, perto) { const r = $('raio'); r.classList.add('agora'); setTimeout(() => r.classList.remove('agora'), 130); if (perto) setTimeout(() => { r.classList.add('agora'); setTimeout(() => r.classList.remove('agora'), 90); }, 230); setTimeout(() => som.efeito(perto ? 'trovao-perto' : 'trovao', perto ? .9 : forte ? 1.4 : .45, .88 + Math.random() * .2), forte ? 150 : 900); }
 export function chuva(tela, ativa) {                        // desenha até ativa() dizer que acabou
   const c = tela.getContext('2d'), g = []; let antes = 0;
   const passo = t => {
@@ -28,4 +29,9 @@ export function chuva(tela, ativa) {                        // desenha até ativ
 }
 let rodando = false;
 function quadro() { if (rodando) return; rodando = true; chuva($('chuva'), () => chovendo || (rodando = false)); }
-(function tempestade() { setTimeout(() => { if (!document.hidden) raio(); tempestade(); }, 22000 + Math.random() * 30000); })();
+// na capa a tempestade está em cima da casa: raio logo ao abrir e outro a cada 9 a 17 segundos; dentro da casa ela fica longe
+let naCapa = false, tRaio = 0;
+function tempestade() { clearTimeout(tRaio); tRaio = setTimeout(() => { if (!document.hidden) naCapa ? raio(true, Math.random() < .45) : raio(); tempestade(); }, naCapa ? 9000 + Math.random() * 8000 : 22000 + Math.random() * 30000); }
+export function capa(sim) { if (sim === naCapa) return; naCapa = sim; tempestade(); }
+export function abertura() { setTimeout(() => { if (naCapa && !document.hidden) { raio(true, true); tempestade(); } }, 900); }
+tempestade();

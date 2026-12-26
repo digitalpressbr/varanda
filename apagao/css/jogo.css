@@ -135,3 +135,5 @@ h3 { font-size: 16px; margin: 18px 0 8px; font-weight: 600; }
 }
 @media (min-width: 700px) and (min-height: 700px) { body { font-size: 19px; } .no img { height: 74px; } .no span { font-size: 15px; } .ficha span { font-size: 17px; } }
 @media (prefers-reduced-motion: reduce) { .camada, #cena .giro { animation: none; } }
+.titulo .ouvir { display: none; margin-top: 14px; color: var(--ambar); font-weight: 600; }
+.mudo .titulo .ouvir { display: block; }

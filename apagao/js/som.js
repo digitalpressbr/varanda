@@ -2,18 +2,21 @@
 let ctx = null, geral = null, atual = null, musica = null; const guardado = {};
 export let ligado = localStorage.getItem('apagao.som') !== '0';
 export function acordar() {
-  if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); geral = ctx.createGain(); geral.gain.value = ligado ? 1 : 0; geral.connect(ctx.destination); }
-  if (ctx.state === 'suspended') ctx.resume();
+  if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); geral = ctx.createGain(); geral.gain.value = ligado ? 1 : 0; const teto = ctx.createDynamicsCompressor(); teto.threshold.value = -8; teto.ratio.value = 12; teto.attack.value = .003; geral.connect(teto); teto.connect(ctx.destination); }   // o teto impede o trovão de estourar por cima da chuva
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
+export const tocando = () => !!ctx && ctx.state === 'running';
+// o navegador pode segurar o som até o primeiro toque; avisa quando ele começa de fato
+export function quandoTocar(f) { if (!ctx) return; if (tocando()) return f(); const v = () => { if (tocando()) { ctx.removeEventListener('statechange', v); f(); } }; ctx.addEventListener('statechange', v); }
 export function alternar() { ligado = !ligado; localStorage.setItem('apagao.som', ligado ? '1' : '0'); if (geral) geral.gain.setTargetAtTime(ligado ? 1 : 0, ctx.currentTime, .1); return ligado; }
 export function calar(sim) { if (geral) geral.gain.setTargetAtTime(sim || !ligado ? 0 : 1, ctx.currentTime, .08); }
 async function pega(nome) {
   if (!guardado[nome]) guardado[nome] = fetch('som/' + nome + '.mp3').then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).catch(() => { delete guardado[nome]; return null; });
   return guardado[nome];
 }
-async function toca(nome, vol, repete) {
+async function toca(nome, vol, repete, tom = 1) {
   const b = await pega(nome); if (!b) return null;
-  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = !!repete; s.connect(g); g.connect(geral);
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = !!repete; s.playbackRate.value = tom; s.connect(g); g.connect(geral);
   if (repete) { g.gain.value = 0; g.gain.setTargetAtTime(vol, ctx.currentTime, .6); } else g.gain.value = vol;
   s.start(); return { s, g };
 }
@@ -28,7 +31,7 @@ export async function tema(vol) {
   if (!ctx) return;
   if (!musica) { musica = { v: vol }; musica.no = await toca('musica', musica.v, true); } else { musica.v = vol; if (musica.no) musica.no.g.gain.setTargetAtTime(vol, ctx.currentTime, .8); }
 }
-export function efeito(nome, vol = 1) { if (ctx) toca(nome, vol, false); }
+export function efeito(nome, vol = 1, tom = 1) { if (tocando()) toca(nome, vol, false, tom); }
 
 // sons curtos feitos na hora
 function nota(f, t, dur, vol, tipo = 'sine', f2) {

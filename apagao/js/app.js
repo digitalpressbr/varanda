@@ -56,9 +56,9 @@ const marca = '<div class="marca"><img src="img/digitalpress.png" alt="">Desenvo
 // ---------- telas ----------
 const T = {
   menu() {
-    cenario.fundo('casa'); som.ambiente('estufa'); som.tema(.5);
+    cenario.fundo('casa'); som.ambiente('chuva'); som.tema(.28);
     const g = rede.guardada(), novo = !ler('conhece', false);
-    const titulo = '<div class="titulo"><h1>O Apagão da Meia-Noite</h1><p>A luz caiu por 7 minutos. Quando voltou, Otávio Bragança estava morto.</p></div><div class="estica"></div>';
+    const titulo = '<div class="titulo"><h1>O Apagão da Meia-Noite</h1><p>A luz caiu por 7 minutos. Quando voltou, Otávio Bragança estava morto.</p><p class="ouvir">Toque na tela para ouvir a tempestade</p></div><div class="estica"></div>';
     if (novo) return `${titulo}<div>${bt('Sou novo', 'souNovo', '', 'forte')}${bt('Já joguei', 'jaJoguei')}</div>${marca}`;
     return `${titulo}<div class="menuBts">${g ? bt(g.treino ? 'Voltar ao treino' : `Voltar à partida ${g.codigo}`, 'retomar', '', 'forte') : ''}${bt('Criar partida', 'quem', 'criar', g ? '' : 'forte')}${bt('Entrar com código', 'quem', 'entrar')}${bt('Treinar sozinho', 'quem', 'treino')}${bt('Como jogar', 'regras')}</div>
       <div class="duplo">${bt('Outros jogos', 'sair', '', 'liso')}${bt('Atualizar', 'atualizar', '', 'liso')}</div>${marca}`;
@@ -220,7 +220,7 @@ function qualTela() {
   if (V.fase === 'armar') return V.meuCrime ? 'esperaCrime' : 'armar';
   return V.fase;
 }
-function desenha() { const t = $('tela'), y = t.scrollTop, igual = t.dataset.t === tela + passo; t.innerHTML = T[tela](); t.dataset.t = tela + passo; t.scrollTop = igual ? y : 0; atualizar.livre(); }
+function desenha() { const t = $('tela'), y = t.scrollTop, igual = t.dataset.t === tela + passo; t.innerHTML = T[tela](); t.dataset.t = tela + passo; t.scrollTop = igual ? y : 0; cenario.capa(['menu', 'regras', 'quem'].includes(tela)); atualizar.livre(); }
 function ir(t) { tela = t; painel = null; desenhaPainel(); desenha(); }
 function chegou(r, manterFala) {
   if (r.versao === versao && !r.visao) return;
@@ -349,7 +349,7 @@ const F = {
   descobrir() { $('cobre').classList.add('oculto'); som.calar(false); },
 };
 let fechaCerto = 0;
-document.addEventListener('click', e => { som.acordar(); if (tela === 'menu' && V === null) som.tema(.5); const b = e.target.closest('[data-f]'); if (b && F[b.dataset.f]) F[b.dataset.f](b.dataset.x || ''); });
+document.addEventListener('click', e => { som.acordar(); const b = e.target.closest('[data-f]'); if (b && F[b.dataset.f]) F[b.dataset.f](b.dataset.x || ''); });
 document.addEventListener('input', e => { if (e.target.id === 'codigo') e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { som.calar(true); if (V && ['armar', 'investigar', 'final', 'esperaCrime'].includes(tela)) $('cobre').classList.remove('oculto'); }
@@ -357,6 +357,10 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- começo ----------
+// o som já fica pronto ao abrir. Se o navegador segurar, começa no primeiro toque em qualquer lugar da tela
+som.acordar(); som.quandoTocar(() => { document.body.classList.remove('mudo'); cenario.abertura(); });
+setTimeout(() => { if (som.ligado && !som.tocando()) document.body.classList.add('mudo'); }, 1200);
+['pointerup', 'touchend', 'keydown'].forEach(n => document.addEventListener(n, () => som.acordar(), { passive: true }));
 atualizar.iniciar(() => ['menu', 'regras'].includes(tela), avisar);
 const sala = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 if (sala) {
