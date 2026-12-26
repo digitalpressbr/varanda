@@ -2,6 +2,7 @@
 import * as M from './motor.js';
 import { PESSOA, ARMA, MOTIVO, LUGAR, PLANTA, HORA, RELOGIO } from './textos.js';
 import * as rede from './rede.js';
+import { conselho, licao } from './dicas.js';
 import * as som from './som.js';
 import * as cenario from './cenario.js';
 import * as final from './final.js';
@@ -18,7 +19,8 @@ let V = null, versao = 0, tela = 'menu', ocupado = false, fala = null, semRede =
 let perfil = ler('perfil', { nome: '', detetive: '' }), codigo = '', convite = false;
 let jogadores = ler('jogadores', []), busca = '', buscandoNomes = false, digitado = '', escolhido = '', detetive = '';   // tela de quem é você
 let abriu = false, deOnde = 'menu', notas = '';
-const FORA = ['menu', 'nomes', 'novo', 'entrar', 'regras'];      // telas fora da partida
+let modo = 'criar', dicas = ler('dicas', true), licoes = [], licaoAgora = '';      // escolha do nível e dicas do treino
+const FORA = ['nivel', 'menu', 'nomes', 'novo', 'entrar', 'regras'];      // telas fora da partida
 const temPerfil = () => perfil.nome.trim().length > 1 && M.DETETIVES.includes(perfil.detetive);
 const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 let R = null, passo = 0;                       // crime que está sendo armado
@@ -60,7 +62,7 @@ const marca = '<div class="marca"><img src="img/digitalpress.png" alt="">Desenvo
 
 // frase de cada partida guardada, no botão Continuar
 function descreve(g) {
-  const i = g.info || {}, com = g.treino ? 'Treino' : i.rival ? `Contra ${i.rival}` : `Código ${g.codigo}`;
+  const i = g.info || {}, com = g.treino ? 'Treino' + (i.nivel ? ' ' + M.regra(i).nome : '') : i.rival ? `Contra ${i.rival}` : `Código ${g.codigo}`;
   return `${com}, ${{ esperando: 'esperando o rival', armar: 'armando o crime', investigar: `rodada ${i.rodada}`, final: 'última acusação', fim: 'terminou' }[i.fase] || 'em andamento'}`;
 }
 const pilula = `<button class="pilula" data-f="abrir" data-x="sair">Sair</button>`;
@@ -72,9 +74,16 @@ const T = {
     const titulo = '<div class="titulo"><h1>O Apagão da Meia-Noite</h1><p>A luz caiu por 7 minutos. Quando voltou, Otávio Bragança estava morto.</p><p class="ouvir">Toque na tela para ouvir a tempestade</p></div><div class="estica"></div>', alto = `<div class="alto">${redondo(I.som(), 'som', som.ligado ? 'Desligar o som' : 'Ligar o som')}</div>`;
     if (!temPerfil()) return `${alto}${titulo}<div>${bt('Já joguei', 'jaJoguei', '', 'forte')}${bt('Sou novo', 'souNovo')}</div>${bt('Outros jogos', 'sair', '', 'liso')}${marca}`;
     const l = rede.guardadas();
-    return `${alto}${titulo}<div class="menuBts">${l.map((g, k) => bt(`Continuar<small>${esc(descreve(g))}</small>`, 'retomar', g.codigo, k ? '' : 'forte')).join('')}${bt('Criar partida', 'nova', 'criar', l.length ? '' : 'forte')}${bt('Entrar com código', 'comCodigo')}</div>
-      <div class="duplo">${bt('Treinar sozinho', 'nova', 'treino')}${bt('Como jogar', 'regras')}</div>${bt('Ver a Sala em 360 graus', 'comodo')}<div class="duplo">${bt('Outros jogos', 'sair', '', 'liso')}${bt('Atualizar', 'atualizar', '', 'liso')}</div>
+    return `${alto}${titulo}<div class="menuBts">${l.map((g, k) => bt(`Continuar<small>${esc(descreve(g))}</small>`, 'retomar', g.codigo, k ? '' : 'forte')).join('')}${bt('Criar partida', 'nivel', 'criar', l.length ? '' : 'forte')}${bt('Entrar com código', 'comCodigo')}</div>
+      <div class="duplo">${bt('Treinar sozinho', 'nivel', 'treino')}${bt('Como jogar', 'regras')}</div>${bt('Ver a Sala em 360 graus', 'comodo')}<div class="duplo">${bt('Outros jogos', 'sair', '', 'liso')}${bt('Atualizar', 'atualizar', '', 'liso')}</div>
       <button class="quemsou" data-f="jaJoguei"><img src="${src('rosto-' + perfil.detetive)}" decoding="sync" alt=""><span>Jogando: <b>${esc(perfil.nome)}</b></span><u>Trocar</u></button>${marca}`;
+  },
+  nivel() {
+    cenario.fundo('casa', null, true);
+    const c = { easy: 'Mais tempo e uma ajuda ao acusar.', medium: 'Tempo na medida.', hard: 'Pouco tempo e uma só chance.' };
+    return `${topo('Escolha o nível', 'menu')}<p class="dica">${modo === 'treino' ? 'O casarão arma um crime e você investiga.' : 'Vale para você e para seu rival.'}</p>
+      <div class="niveis">${Object.entries(M.NIVEIS).map(([k, r]) => bt(`<b>${r.nome}</b><small>${c[k]}</small><small>${r.fichas} fichas por rodada, ${r.acusacoes === 1 ? '1 acusação' : r.acusacoes + ' acusações'}</small>`, 'nova', modo + ':' + k)).join('')}</div>
+      ${modo === 'treino' ? `<button class="chave ${dicas ? 'sim' : ''}" role="switch" aria-checked="${dicas}" data-f="dicas"><span>Dicas passo a passo<small>Mostra o que fazer e por quê.</small></span><i></i></button>` : ''}<div class="estica"></div>`;
   },
   nomes() {
     cenario.fundo('casa', null, true);
@@ -99,17 +108,18 @@ const T = {
     cenario.fundo('casa', null, true);
     return `${topo('Como jogar', 'voltarRegras')}<div class="regras">
       <h3>1. Arme um crime</h3><p>Escolha culpado, arma e motivo. Depois monte por onde o culpado andou nos 7 minutos de escuridão. Seu rival vai tentar descobrir.</p>
-      <h3>2. Investigue o crime do rival</h3><p>Você tem 3 fichas por rodada. Andar, vasculhar e escutar gastam 1. Interrogar gasta 2.</p>
+      <h3>2. Investigue o crime do rival</h3><p>Cada rodada dá algumas fichas. Andar, vasculhar e escutar gastam 1. Interrogar gasta 2.</p>
       <p><b>Vasculhar</b> acha a arma, o lugar do crime e as metades do papel. O motivo certo aparece nas duas metades.</p>
       <p><b>Escutar</b> mostra em que minutos o culpado passou por ali.</p>
       <p><b>Interrogar</b> diz onde a pessoa estava e quem ela viu. Só o culpado mente, e só sobre o minuto do crime.</p>
-      <h3>3. Acuse</h3><p>Diga quem, com quê, por quê e onde. A acusação usa a rodada inteira. Quem errar duas vezes perde.</p>
-      <h3>4. Vença</h3><p>Ganha quem desvendar primeiro. Se os dois acertarem na mesma rodada, ganha quem gastou menos fichas. Depois da rodada 12 amanhece, e cada um faz a última acusação.</p></div>`;
+      <h3>3. Acuse</h3><p>Diga quem, com quê, por quê e onde. A acusação usa a rodada inteira. Quem gastar todas as chances sem acertar perde.</p>
+      <h3>4. Vença</h3><p>Ganha quem desvendar primeiro. Se os dois acertarem na mesma rodada, ganha quem gastou menos fichas. Depois da rodada 12 amanhece, e cada um faz a última acusação.</p>
+      <h3>Níveis</h3><p><b>Easy:</b> 5 fichas por rodada e 3 acusações. Se errar, o jogo diz quantos itens você acertou.</p><p><b>Medium:</b> 4 fichas e 2 acusações.</p><p><b>Hard:</b> 3 fichas e 1 acusação.</p></div>${deOnde === 'menu' && temPerfil() ? `<div class="estica"></div>${bt('Aprender jogando, com dicas', 'aprender', '', 'forte fixo')}` : ''}`;
   },
   espera() {
     cenario.fundo('casa', null, true);
     return `${topo('Chame seu rival', null, pilula)}<div class="estica"></div><div><p class="dica">Código da partida</p><div class="codigao serifa">${V.codigo}</div>
-      <p class="dica">Seu rival entra com este código ou abre o link no outro celular.</p>${bt('Mandar o link', 'mandar', '', 'forte')}<p class="passo">Esperando o rival entrar...</p></div><div class="estica"></div>`;
+      ${V.nivel ? `<p class="dica">Nível ${M.regra(V).nome}</p>` : ''}<p class="dica">Seu rival entra com este código ou abre o link no outro celular.</p>${bt('Mandar o link', 'mandar', '', 'forte')}<p class="passo">Esperando o rival entrar...</p></div><div class="estica"></div>`;
   },
   armar() { cenario.fundo('casa', null, true); som.ambiente('sotao'); som.tema(.3); return telaArmar(); },
   esperaCrime() {
@@ -120,7 +130,7 @@ const T = {
   final() {
     cenario.fundo('sala', null, true); som.ambiente('sala');
     if (V.final) return `${topo('Acusação enviada')}<div class="estica"></div><p class="dica">Esperando ${esc(V.rival.nome)} fazer a última acusação.</p><div class="estica"></div>${bt('Sair e voltar depois', 'abrir', 'sair')}`;
-    return `${topo('Amanheceu', null, redondo(I.menu, 'opcoes', 'Opções'))}<p class="dica">Faça sua última acusação. Ganha quem acertar mais itens.</p>${bt('Abrir o caderno', 'abrir', 'caderno')}${formAcusar('Enviar acusação')}`;
+    return `${topo('Amanheceu', null, redondo(I.menu, 'opcoes', 'Opções'))}<p class="dica">Faça sua última acusação. Ganha quem acertar mais itens.</p>${cartaoDica()}${bt('Abrir o caderno', 'abrir', 'caderno')}${formAcusar('Enviar acusação')}`;
   },
   fim() {
     const f = V.fim, ganhei = f.vencedor === V.eu, rv = V.rival ? esc(V.rival.nome) : '', pr = f.presos;
@@ -128,11 +138,11 @@ const T = {
     const t = f.como === 'desistiu' ? (ganhei ? `${rv} desistiu` : 'Você desistiu') : f.vencedor < 0 ? 'Empate' : ganhei ? 'Você venceu' : `${rv} venceu`;
     const eu = V.eu, ele = 1 - eu;
     const porque = f.como === 'desistiu' ? '' : f.como === 'resolveu' ? (pr[0] && pr[1] ? `Os dois desvendaram na mesma rodada. Você gastou ${f.gastas[eu]} fichas e ${rv} gastou ${f.gastas[ele]}.` : ganhei ? 'Você desvendou o crime primeiro.' : `${rv} desvendou o seu crime primeiro.`)
-      : f.como === 'errou' ? (f.vencedor < 0 ? 'Os dois erraram as duas acusações.' : ganhei ? `${rv} errou as duas acusações.` : 'Você errou as duas acusações.')
+      : f.como === 'errou' ? (f.vencedor < 0 ? 'Os dois gastaram as chances de acusar.' : ganhei ? `${rv} gastou as chances de acusar.` : 'Você gastou suas chances de acusar.')
       : `Na última acusação você acertou ${f.certos[eu]} de 4 e ${rv} acertou ${f.certos[ele]}.`;
     const p = ler('placar', {})[V.rival ? V.rival.nome.toLowerCase() : ''];
-    const so = rede.treino(), tt = so ? (pr[eu] ? 'Você desvendou o crime' : 'O culpado escapou') : t, pq = so ? (f.como === 'amanheceu' ? `Na última acusação você acertou ${f.certos[eu]} de 4.` : f.como === 'errou' ? 'Você errou as duas acusações.' : pr[eu] ? `Você resolveu na rodada ${V.rodada} e gastou ${f.gastas[eu]} fichas.` : '') : porque;
-    return `<div class="titulo"><h1>${tt}</h1>${pq ? `<p>${pq}</p>` : ''}${p && !rede.treino() ? `<p>Placar: ${esc(V.nome)} ${p[0]}, ${rv} ${p[1]}.</p>` : ''}</div><div class="estica"></div>
+    const so = rede.treino(), tt = so ? (pr[eu] ? 'Você desvendou o crime' : 'O culpado escapou') : t, pq = so ? (f.como === 'amanheceu' ? `Na última acusação você acertou ${f.certos[eu]} de 4.` : f.como === 'errou' ? 'Você gastou suas chances de acusar.' : pr[eu] ? `Você resolveu na rodada ${V.rodada} e gastou ${f.gastas[eu]} fichas.` : '') : porque;
+    return `<div class="titulo"><h1>${tt}</h1>${pq ? `<p>${pq}</p>` : ''}${V.nivel ? `<p>Nível ${M.regra(V).nome}</p>` : ''}${p && !rede.treino() ? `<p>Placar: ${esc(V.nome)} ${p[0]}, ${rv} ${p[1]}.</p>` : ''}</div><div class="estica"></div>
       ${f.casoRival ? `<div><h3>O crime que você investigou</h3>${resumo(f.casoRival)}</div>` : ''}${V.meuCrime && !rede.treino() ? `<div><h3>O crime que você armou</h3>${resumo(V.meuCrime)}</div>` : ''}
       <div>${V.rival && f.como !== 'desistiu' ? bt('Ver a cena de novo', 'cena') : ''}${bt('Jogar outra', 'outra', '', 'forte')}${bt('Menu', 'encerrar', '', 'liso')}</div>`;
   },
@@ -147,7 +157,7 @@ const novoRascunho = () => ({ culpado: '', arma: '', motivo: '', roteiro: [], mi
 function telaArmar() {
   const nome = R.culpado ? PESSOA[R.culpado][0] : '', selo = l => R.roteiro.map((x, i) => x === l ? i + 1 : 0).filter(Boolean).join(' ');
   let c = '';
-  if (passo < 3) { const k = ['culpado', 'arma', 'motivo'][passo]; c = `${passo === 0 ? `<p class="dica">${esc(V.rival.nome)} vai tentar descobrir tudo isso.</p>` : ''}${grade(k, 'escolher', id => R[k] === id ? 'sim' : '')}${passo === 0 ? bt('Sortear um crime para mim', 'sortear') : ''}`; }
+  if (passo < 3) { const k = ['culpado', 'arma', 'motivo'][passo]; c = `${passo === 0 ? `<p class="dica">${esc(V.rival.nome)} vai tentar descobrir tudo isso.${V.nivel ? ` Nível ${M.regra(V).nome}.` : ''}</p>` : ''}${grade(k, 'escolher', id => R[k] === id ? 'sim' : '')}${passo === 0 ? bt('Sortear um crime para mim', 'sortear') : ''}`; }
   if (passo === 3) {
     const pode = M.proximosDoRoteiro(R.roteiro), n = R.roteiro.length;
     c = `<p class="dica">${n < 7 ? `Minuto ${n + 1}: toque onde ${nome} estava às ${RELOGIO(n + 1)}. No minuto 7 volta para a sala.` : pronto[3]() ? 'Roteiro completo.' : 'Nesse roteiro não sobra hora para o crime. Apague e mude os minutos do meio.'}</p>
@@ -183,33 +193,44 @@ function contar(a) {                            // frase de cada pista
   return `“Às ${RELOGIO(a.minuto)} eu estava ${LUGAR[a.r.lugar][1]}. ${viu ? `Vi ${viu}.` : 'Não vi ninguém.'}”`;
 }
 const cabeca = a => a.tipo === 'interrogar' ? PESSOA[a.quem][0] : { andar: LUGAR[a.lugar][0], vasculhar: 'Você vasculhou', escutar: 'Você escutou' }[a.tipo];
+// dica do treino: o que a última resposta ensina e o próximo passo recomendado
+const comDicas = () => dicas && rede.treino();
+const sugere = () => comDicas() && V ? conselho(V) : null;
+function cartaoDica() {
+  const d = sugere(); if (!d) return '';
+  return `<div class="ajuda"><p><b>Dica</b>${licaoAgora ? licaoAgora + ' ' : ''}${d.texto}</p><button data-f="dicas" aria-label="Esconder as dicas">${I.fecha}</button></div>`;
+}
 function telaInvestigar() {
-  const aqui = V.agora[V.pos], u = V.acusacoes[V.acusacoes.length - 1], agoraAcusou = u && u.rodada === V.rodada;
+  const aqui = V.agora[V.pos], u = V.acusacoes[V.acusacoes.length - 1], agoraAcusou = u && u.rodada === V.rodada, regra = M.regra(V), dica = sugere(), acende = b => dica && dica.botao === b ? ' guia' : '';
   cenario.fundo(V.pos, aqui); som.ambiente(V.pos); som.tema(.16);
-  const rv = V.rival, sit = rede.treino() ? 'Treino' : rv.confirmou ? `${esc(rv.nome)} já fechou` : `${esc(rv.nome)} investiga`;
+  const rv = V.rival, sit = rede.treino() ? 'Treino' + (V.nivel ? ', ' + regra.nome : '') : rv.confirmou ? `${esc(rv.nome)} já fechou` : `${esc(rv.nome)} investiga`;
   const ult = fala || (V.confirmou ? null : V.acoes.filter(a => a.rodada === V.rodada).pop());
-  const cartao = V.confirmou ? `<div class="fala"><b>${agoraAcusou ? (u.certo ? 'Você acertou tudo.' : 'Algo nessa acusação está errado.') : 'Rodada fechada.'}</b>${agoraAcusou && !u.certo && V.acusacoes.length < M.MAX_ACUSACOES ? 'Você ainda tem 1 chance. ' : ''}Espere ${esc(rv.nome)} terminar.</div>`
-    : ult ? `<div class="fala">${ult.r && ult.r.arma ? `<img src="${src('arma-' + ult.r.arma)}" decoding="sync" alt="">` : ''}<b>${cabeca(ult)}</b>${contar(ult)}</div>` : `<div class="fala"><b>${PESSOA[aqui][0]} está aqui.</b>${PESSOA[aqui][1]}.</div>`;
-  const ac = (tipo, nome, extra = {}) => { const a = { tipo, ...extra }, b = tipo === 'andar' ? (V.confirmou || V.fichas < 1 ? 'x' : '') : tenta(a); return bt(`${nome}${pontos(M.CUSTO[tipo])}`, 'acao', tipo, b ? 'off' : ''); };
-  return `<div class="barra"><div class="hora serifa">${HORA(V.rodada)}</div><div class="meio">Rodada ${V.rodada} de ${M.RODADAS}<br>${sit}</div><div class="tempo" aria-label="${V.fichas} fichas">${[1, 2, 3].map(k => `<i class="${k <= V.fichas ? 'tem' : ''}"></i>`).join('')}</div>${redondo(I.menu, 'opcoes', 'Opções')}</div>
-    <div class="onde"><span class="serifa">${LUGAR[V.pos][0]}</span><div class="pilulas"><button class="pilula ${V.pos === 'sala' ? '' : 'off'}" data-f="comodo" data-x="${V.pos}">Ver de cima</button>${pilula}</div></div>${atualizar.temNova() ? '<div class="nova"><span>Chegou uma versão nova.</span><button class="pilula" data-f="atualizarJa">Atualizar</button></div>' : ''}<div class="estica"></div>${cartao}
+  const cartao = V.confirmou ? `<div class="fala"><b>${agoraAcusou ? (u.certo ? 'Você acertou tudo.' : errou(u)) : 'Rodada fechada.'}</b>${agoraAcusou && !u.certo && V.acusacoes.length < regra.acusacoes ? `Você ainda tem ${chances()}. ` : ''}Espere ${esc(rv.nome)} terminar.</div>`
+    : ult && dica && ult.tipo === 'andar' ? '' : ult ? `<div class="fala">${ult.r && ult.r.arma ? `<img src="${src('arma-' + ult.r.arma)}" decoding="sync" alt="">` : ''}<b>${cabeca(ult)}</b>${contar(ult)}</div>` : `<div class="fala"><b>${PESSOA[aqui][0]} está aqui.</b>${PESSOA[aqui][1]}.</div>`;
+  const ac = (tipo, nome, extra = {}) => { const a = { tipo, ...extra }, b = tipo === 'andar' ? (V.confirmou || V.fichas < 1 ? 'x' : '') : tenta(a); return bt(`${nome}${pontos(M.CUSTO[tipo])}`, 'acao', tipo, (b ? 'off' : '') + acende(tipo)); };
+  return `<div class="barra"><div class="hora serifa">${HORA(V.rodada)}</div><div class="meio">Rodada ${V.rodada} de ${M.RODADAS}<br>${sit}</div><div class="tempo" aria-label="${V.fichas} fichas">${Array.from({ length: regra.fichas }, (_, k) => k + 1).map(k => `<i class="${k <= V.fichas ? 'tem' : ''}"></i>`).join('')}</div>${redondo(I.menu, 'opcoes', 'Opções')}</div>
+    <div class="onde"><span class="serifa">${LUGAR[V.pos][0]}</span><div class="pilulas"><button class="pilula ${V.pos === 'sala' ? '' : 'off'}" data-f="comodo" data-x="${V.pos}">Ver de cima</button>${pilula}</div></div>${atualizar.temNova() ? '<div class="nova"><span>Chegou uma versão nova.</span><button class="pilula" data-f="atualizarJa">Atualizar</button></div>' : ''}<div class="estica"></div>${cartao}${cartaoDica()}
     <div class="acoes">${ac('andar', 'Andar')}${ac('vasculhar', 'Vasculhar')}${ac('escutar', 'Escutar')}${ac('interrogar', 'Interrogar', { quem: aqui, minuto: livreMinuto(aqui) })}</div>
-    <div class="trio">${bt('Caderno', 'abrir', 'caderno')}${bt('Acusar', 'abrir', 'acusar', porqueNaoAcusa() ? 'off' : '')}${bt('Fechar rodada', 'fechar', '', V.confirmou ? 'off' : V.fichas === 0 ? 'forte' : '')}</div>`;
+    <div class="trio">${bt('Caderno', 'abrir', 'caderno')}${bt('Acusar', 'abrir', 'acusar', (porqueNaoAcusa() ? 'off' : '') + acende('acusar'))}${bt('Fechar rodada', 'fechar', '', (V.confirmou ? 'off' : V.fichas === 0 ? 'forte' : '') + acende('fechar'))}</div>`;
 }
 const perguntou = (q, m) => V.acoes.some(a => a.tipo === 'interrogar' && a.quem === q && a.minuto === m && a.lugar === V.pos);
 const livreMinuto = q => [1, 2, 3, 4, 5, 6, 7].find(m => !perguntou(q, m)) || 1;
-const porqueNaoAcusa = () => V.confirmou ? 'Você já fechou esta rodada. Espere o rival.' : V.fichas < M.FICHAS ? 'A acusação só vale no começo da rodada, com as 3 fichas.' : '';
+const porqueNaoAcusa = () => V.confirmou ? 'Você já fechou esta rodada. Espere o rival.' : V.fichas < M.regra(V).fichas ? 'A acusação só vale no começo da rodada, com todas as fichas.' : '';
+
+const chances = () => { const n = M.regra(V).acusacoes - V.acusacoes.length; return n === 1 ? '1 chance' : `${n} chances`; };
+const errou = a => a.acertos === undefined ? 'Algo nessa acusação está errado.' : `Você acertou ${a.acertos} de 4 itens.`;
+const guiado = (tipo, campo, x) => { const d = sugere(); return d && d.acao.tipo === tipo && String(d.acao[campo]) === String(x) ? ' guia' : ''; };
 
 // ---------- painéis ----------
-const formAcusar = nome => `${[['culpado', 'Quem?'], ['arma', 'Com quê?'], ['motivo', 'Por quê?'], ['lugar', 'Onde?']].map(([k, t]) => `<div><h3>${t}</h3>${grade(k, 'acusa', id => acus[k] === id ? 'sim' : marcas[k + ':' + id] === 'nao' ? 'nao' : '')}</div>`).join('')}${bt(nome, 'enviarAcusacao', '', ['culpado', 'arma', 'motivo', 'lugar'].every(k => acus[k]) ? 'forte' : 'off')}`;
+const formAcusar = nome => `${[['culpado', 'Quem?'], ['arma', 'Com quê?'], ['motivo', 'Por quê?'], ['lugar', 'Onde?']].map(([k, t]) => `<div><h3>${t}</h3>${grade(k, 'acusa', id => (acus[k] === id ? 'sim' : guiado('acusar', k, id)) || (marcas[k + ':' + id] === 'nao' ? 'nao' : ''))}</div>`).join('')}${bt(nome, 'enviarAcusacao', '', ['culpado', 'arma', 'motivo', 'lugar'].every(k => acus[k]) ? 'forte' : 'off')}`;
 const P = {
-  andar: () => `${topo('Para onde?', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}${planta('ir', l => ({ cl: l === V.pos ? 'aqui' : tenta({ tipo: 'andar', lugar: l }) ? 'off' : 'livre', cara: V.agora[l] }))}<p class="dica">Você está ${LUGAR[V.pos][1]}. Os lugares acesos têm passagem direta.</p>`,
+  andar: () => `${topo('Para onde?', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}${planta('ir', l => ({ cl: (l === V.pos ? 'aqui' : tenta({ tipo: 'andar', lugar: l }) ? 'off' : 'livre') + guiado('andar', 'lugar', l), cara: V.agora[l] }))}<p class="dica">Você está ${LUGAR[V.pos][1]}. Os lugares acesos têm passagem direta.</p>`,
   interrogar() {
     const q = V.agora[V.pos];
-    return `${topo(`Interrogar ${PESSOA[q][0]}`, null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">Onde você estava às...</p><div>${[1, 2, 3, 4, 5, 6, 7].map(m => bt(RELOGIO(m), 'perguntar', m, tenta({ tipo: 'interrogar', quem: q, minuto: m }) ? 'off' : '')).join('')}</div>`;
+    return `${topo(`Interrogar ${PESSOA[q][0]}`, null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">Onde você estava às...</p><div>${[1, 2, 3, 4, 5, 6, 7].map(m => bt(RELOGIO(m), 'perguntar', m, (tenta({ tipo: 'interrogar', quem: q, minuto: m }) ? 'off' : '') + guiado('interrogar', 'minuto', m))).join('')}</div>`;
   },
-  acusar: () => `${topo('Acusar', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">A acusação usa a rodada inteira. ${V.acusacoes.length ? 'Esta é sua última chance.' : 'Você tem 2 chances.'}</p>${formAcusar('Acusar')}`,
-  opcoes: () => `${topo('Opções', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}${bt(som.ligado ? 'Desligar o som' : 'Ligar o som', 'som')}${bt('Como jogar', 'regras')}${V && V.meuCrime && !rede.treino() ? bt('Ver o crime que armei', 'abrir', 'meu') : ''}${bt('Sair e voltar depois', 'abrir', 'sair')}${bt('Desistir da partida', 'abrir', 'desistir', 'liso')}`,
+  acusar: () => `${topo('Acusar', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">A acusação usa a rodada inteira. ${M.regra(V).acusacoes - V.acusacoes.length === 1 ? 'Esta é sua única chance.' : `Você tem ${chances()}.`}</p>${sugere() && sugere().itens ? `<p class="dica"><b>Dica:</b> marque ${sugere().itens}.</p>` : ''}${formAcusar('Acusar')}`,
+  opcoes: () => `${topo('Opções', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}${bt(som.ligado ? 'Desligar o som' : 'Ligar o som', 'som')}${rede.treino() ? bt(dicas ? 'Desligar as dicas' : 'Ligar as dicas', 'dicas') : ''}${bt('Como jogar', 'regras')}${V && V.meuCrime && !rede.treino() ? bt('Ver o crime que armei', 'abrir', 'meu') : ''}${bt('Sair e voltar depois', 'abrir', 'sair')}${bt('Desistir da partida', 'abrir', 'desistir', 'liso')}`,
   sair: () => `${topo('Sair da partida?', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">Ela fica guardada de onde você parou${V.fase === 'investigar' ? `, na rodada ${V.rodada}` : ''}. Para voltar, abra O Apagão da Meia-Noite e toque em Continuar.</p>${bt('Continuar jogando', 'fecharPainel', '', 'forte')}${bt('Escolher outro jogo', 'sair')}${bt('Menu do Apagão', 'menu')}`,
   meu: () => `${topo('O crime que você armou', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}${resumo(V.meuCrime)}`,
   desistir: () => `${topo('Desistir da partida?', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">${rede.treino() ? 'O treino termina e a solução aparece.' : `${esc(V.rival ? V.rival.nome : 'Seu rival')} vence esta partida.`}</p>${bt('Continuar jogando', 'fecharPainel', '', 'forte')}${bt('Desistir', 'desistir')}`,
@@ -220,7 +241,7 @@ const P = {
 };
 const C = {
   pistas() {
-    const l = V.acoes.filter(a => a.tipo !== 'andar').map(a => `<li><time>${HORA(a.rodada)}</time><div><b>${a.tipo === 'interrogar' ? PESSOA[a.quem][0] : LUGAR[a.lugar][0]}</b><br>${contar(a)}</div></li>`).concat(V.acusacoes.map(a => `<li><time>${HORA(a.rodada)}</time><div><b>Acusação errada</b><br>${PESSOA[a.culpado][0]}, ${minusc(ARMA[a.arma])}, ${MOTIVO[a.motivo][0].toLowerCase()}, ${LUGAR[a.lugar][1]}.</div></li>`)).reverse();
+    const l = V.acoes.filter(a => a.tipo !== 'andar').map(a => `<li><time>${HORA(a.rodada)}</time><div><b>${a.tipo === 'interrogar' ? PESSOA[a.quem][0] : LUGAR[a.lugar][0]}</b><br>${contar(a)}</div></li>`).concat(V.acusacoes.map(a => `<li><time>${HORA(a.rodada)}</time><div><b>Acusação errada</b><br>${PESSOA[a.culpado][0]}, ${minusc(ARMA[a.arma])}, ${MOTIVO[a.motivo][0].toLowerCase()}, ${LUGAR[a.lugar][1]}.${a.acertos === undefined ? '' : ` ${errou(a)}`}</div></li>`)).reverse();
     return l.length ? `<ul class="lista">${l.join('')}</ul>` : '<p class="dica">Nenhuma pista ainda. Vasculhe, escute ou interrogue alguém.</p>';
   },
   quadro() {
@@ -251,13 +272,13 @@ function qualTela() {
   if (V.fase === 'armar') return V.meuCrime ? 'esperaCrime' : 'armar';
   return V.fase;
 }
-function desenha() { const t = $('tela'), y = t.scrollTop, igual = t.dataset.t === tela + passo; t.innerHTML = T[tela](); t.dataset.t = tela + passo; t.scrollTop = igual ? y : 0; volumes(); prender(); atualizar.livre(); }
+function desenha() { const t = $('tela'), y = t.scrollTop, igual = t.dataset.t === tela + passo; t.innerHTML = T[tela](); t.dataset.t = tela + passo; t.scrollTop = tela === 'investigar' && comDicas() ? t.scrollHeight : igual ? y : 0; volumes(); prender(); atualizar.livre(); }
 function ir(t) { tela = t; painel = null; desenhaPainel(); desenha(); }
 function chegou(r, manterFala) {
   if (r.versao === versao && !r.visao) return;
   const antes = V; versao = r.versao; if (!r.visao) return; V = r.visao;
-  if (!antes || antes.codigo !== V.codigo) { marcas = ler('marcas.' + V.codigo, {}); notas = ler('notas.' + V.codigo, ''); acus = {}; fala = null; }
-  rede.anotar({ rival: V.rival ? V.rival.nome : '', rodada: V.rodada, fase: V.fase });
+  if (!antes || antes.codigo !== V.codigo) { marcas = ler('marcas.' + V.codigo, {}); notas = ler('notas.' + V.codigo, ''); acus = {}; fala = null; licoes = ler('licoes.' + V.codigo, []); licaoAgora = ''; }
+  rede.anotar({ rival: V.rival ? V.rival.nome : '', rodada: V.rodada, fase: V.fase, nivel: V.nivel });
   if (!manterFala && antes && antes.rodada !== V.rodada) fala = null;
   const t = qualTela();
   if (t === 'armar' && !R) { const g = ler('rascunho.' + V.codigo, null); if (g) { R = g.R; passo = g.passo; } else { R = novoRascunho(); passo = 0; } }
@@ -297,10 +318,11 @@ setInterval(async () => {
   catch (e) { falhas++; if (!semRede) { semRede = true; avisar('Sem internet. A partida está guardada.'); } }
 }, 500);
 
+function aprendeu() { const l = comDicas() && V.fase !== 'fim' ? licao(V, licoes) : null; licaoAgora = l ? l[1] : ''; if (l) { licoes.push(l[0]); gravar('licoes.' + V.codigo, licoes); } }
 async function agirNo(a) {
   const b = tenta(a); if (b) return negar(b);
   const r = await pedir(() => rede.jogar('agir', { acao: a }), true); if (!r) return;
-  fala = r.resultado; painel = null; desenhaPainel(); desenha();
+  fala = r.resultado; aprendeu(); painel = null; desenhaPainel(); desenha();
   if (a.tipo === 'andar') som.passos();
   if (a.tipo === 'escutar') som.destaque(4);
   if (a.tipo === 'escutar') fala.r.minutos.length ? som.rastro(V.pos) : som.clique();
@@ -336,13 +358,16 @@ const F = {
     usarPerfil(nome, detetive, novo);
   },
   // partidas
+  nivel(x) { modo = x; ir('nivel'); }, aprender() { dicas = true; gravar('dicas', dicas); F.nova('treino:easy'); },
+  dicas() { dicas = !dicas; gravar('dicas', dicas); licaoAgora = ''; som.clique(); if (painel) fecharPainel(); desenha(); if (!FORA.includes(tela)) avisar(dicas ? 'Dicas ligadas.' : 'Dicas desligadas. Para ligar de novo, abra o menu.'); },
   comCodigo() { codigo = ''; convite = false; ir('entrar'); },
   async nova(x) {
+    let nivel; [x, nivel] = x.split(':');
     lerCampos();
     if (x === 'entrar' && codigo.length !== 4) return negar('O código tem 4 letras.');
     if (x === 'treino' && rede.guardadas().some(g => g.treino) && Date.now() - trocaTreino > 6000) { trocaTreino = Date.now(); return negar('Você tem um treino guardado. Toque de novo para apagar e começar outro.'); }
     V = null; versao = 0; R = null; convite = false; trocaTreino = 0;
-    await pedir(async () => x === 'criar' ? rede.criar(perfil.nome, perfil.detetive) : x === 'entrar' ? rede.entrar(codigo, perfil.nome, perfil.detetive) : rede.comecarTreino(perfil.nome, perfil.detetive));
+    await pedir(async () => x === 'criar' ? rede.criar(perfil.nome, perfil.detetive, nivel) : x === 'entrar' ? rede.entrar(codigo, perfil.nome, perfil.detetive) : rede.comecarTreino(perfil.nome, perfil.detetive, nivel));
     if (!V && tela === 'fim') ir('menu');
   },
   async retomar(c) {
@@ -390,7 +415,7 @@ const F = {
   async fechar() {
     if (V.confirmou) return negar('Você já fechou esta rodada. Espere o rival.');
     if (V.fichas > 0 && !(fechaCerto === V.rodada)) { fechaCerto = V.rodada; return negar(`Você ainda tem ${V.fichas} ficha${V.fichas > 1 ? 's' : ''}. Toque de novo para fechar assim mesmo.`); }
-    fala = null; await pedir(() => rede.jogar('confirmar'));
+    fala = null; licaoAgora = ''; await pedir(() => rede.jogar('confirmar'));
   },
   abrir(x) { if (x === 'acusar') { const b = porqueNaoAcusa(); if (b) return negar(b); } abrir(x); }, opcoes() { abrir('opcoes'); }, fecharPainel,
   aba(x) { aba = x; desenhaPainel(true); },
@@ -399,11 +424,11 @@ const F = {
   async enviarAcusacao() {
     if (!['culpado', 'arma', 'motivo', 'lugar'].every(k => acus[k])) return negar('Complete a acusação: quem, com quê, por quê e onde.');
     const era = V.fase, r = await pedir(() => rede.jogar('acusar', { acusacao: acus })); if (!r) return;
-    acus = {}; fecharPainel(); if (era === 'investigar' && V.fase !== 'fim') { r.resultado.certo ? som.achou() : som.negado(); if (!r.resultado.certo) avisar('Algo nessa acusação está errado.', 4500); }
+    acus = {}; fecharPainel(); if (era === 'investigar' && V.fase !== 'fim') { r.resultado.certo ? som.achou() : som.negado(); if (!r.resultado.certo) avisar(errou(r.resultado), 4500); aprendeu(); desenha(); }
   },
   async desistir() { fecharPainel(); await pedir(() => rede.jogar('desistir')); },
   som() { som.alternar(); painel ? desenhaPainel() : desenha(); }, cena: verCena,
-  outra() { const t = rede.treino(); rede.esquecer(V.codigo); F.nova(t ? 'treino' : 'criar'); }, encerrar() { rede.esquecer(V.codigo); F.menu(); },
+  outra() { const t = rede.treino(); rede.esquecer(V.codigo); V = null; versao = 0; F.nivel(t ? 'treino' : 'criar'); }, encerrar() { rede.esquecer(V.codigo); F.menu(); },
   descobrir() { $('cobre').classList.add('oculto'); som.calar(false); },
 };
 let fechaCerto = 0, trocaTreino = 0;

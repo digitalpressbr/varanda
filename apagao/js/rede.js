@@ -11,7 +11,7 @@ let p = null;                          // a que está aberta
 const salvar = () => { p.quando = Date.now(); gravar([p, ...guardadas().filter(x => x.codigo !== p.codigo)]); };
 export const abrir = codigo => { p = guardadas().find(x => x.codigo === codigo) || null; return p; };
 export const anotar = info => { if (p) { p.info = info; salvar(); } };
-export const esquecer = codigo => { gravar(guardadas().filter(x => x.codigo !== codigo)); ['marcas', 'rascunho', 'notas', 'alfinetes'].forEach(k => localStorage.removeItem(`apagao.${k}.${codigo}`)); if (p && p.codigo === codigo) p = null; };
+export const esquecer = codigo => { gravar(guardadas().filter(x => x.codigo !== codigo)); ['marcas', 'rascunho', 'notas', 'alfinetes', 'licoes'].forEach(k => localStorage.removeItem(`apagao.${k}.${codigo}`)); if (p && p.codigo === codigo) p = null; };
 export const treino = () => !!(p && p.treino);
 
 async function servidor(corpo) {
@@ -24,13 +24,13 @@ async function servidor(corpo) {
   if (j.erro) throw Object.assign(new Error(j.erro), { regra: j.regra, rede: !j.regra });
   return j;
 }
-export async function criar(nome, detetive) { const r = await servidor({ op: 'criar', nome, detetive }); p = { codigo: r.codigo, chave: r.chave }; salvar(); return r; }
+export async function criar(nome, detetive, nivel) { const r = await servidor({ op: 'criar', nome, detetive, nivel }); p = { codigo: r.codigo, chave: r.chave }; salvar(); return r; }
 export async function entrar(codigo, nome, detetive) {
   const minha = guardadas().find(x => x.codigo === codigo), antes = minha ? minha.chave : undefined;
   const r = await servidor({ op: 'entrar', codigo, nome, detetive, chave: antes }); p = { codigo, chave: r.chave || antes }; salvar(); return r;
 }
-export function comecarTreino(nome, detetive) {
-  const e = M.criarPartida('SOLO', nome, detetive); M.entrar(e, 'Casarão', detetive === 'aurora' ? 'tobias' : 'aurora');
+export function comecarTreino(nome, detetive, nivel) {
+  const e = M.criarPartida('SOLO', nome, detetive, nivel); M.entrar(e, 'Casarão', detetive === 'aurora' ? 'tobias' : 'aurora');
   M.armar(e, 0, M.sortearCrime()); M.armar(e, 1, M.sortearCrime()); esquecer('SOLO'); p = { codigo: 'SOLO', treino: true, estado: e, versao: 1 }; salvar();
   return { versao: 1, visao: M.visao(e, 0) };
 }

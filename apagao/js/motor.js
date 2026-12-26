@@ -17,7 +17,15 @@ export const PASSAGENS = {
 };
 export const LUGARES = Object.keys(PASSAGENS);
 export const MINUTOS = 7, MINUTOS_CRIME = [3, 4, 5], MIN_LUGARES = 4;
-export const RODADAS = 12, FICHAS = 3, MAX_ACUSACOES = 2;
+export const RODADAS = 12;
+// nível da partida: fichas por rodada, quantas vezes pode acusar e se a acusação errada diz quantos itens estavam certos
+export const NIVEIS = {
+  easy: { nome: 'Easy', fichas: 5, acusacoes: 3, conta: true },
+  medium: { nome: 'Medium', fichas: 4, acusacoes: 2, conta: false },
+  hard: { nome: 'Hard', fichas: 3, acusacoes: 1, conta: false },
+};
+const SEM_NIVEL = { nome: '', fichas: 3, acusacoes: 2, conta: false };         // partidas de antes dos níveis
+export const regra = x => (x && Object.hasOwn(NIVEIS, x.nivel || '') ? NIVEIS[x.nivel] : SEM_NIVEL);
 export const CUSTO = { andar: 1, vasculhar: 1, escutar: 1, interrogar: 2 };
 
 const sorteia = (l, rng) => l[Math.floor(rng() * l.length)];
@@ -152,8 +160,9 @@ const novoJogador = (nome, detetive) => ({ nome, detetive, caso: null, pos: 'sal
 function lerNome(n) { n = String(n || '').replace(/\s+/g, ' ').trim().slice(0, 20); if (n.length < 2) throw erro('Escreva seu nome.'); return n; }
 const lerDetetive = d => { if (!DETETIVES.includes(d)) throw erro('Escolha seu detetive.'); return d; };
 
-export function criarPartida(codigo, nome, detetive) {
-  return { codigo, fase: 'esperando', rodada: 0, jogadores: [novoJogador(lerNome(nome), lerDetetive(detetive))], fim: null };
+export function criarPartida(codigo, nome, detetive, nivel) {
+  if (nivel && !Object.hasOwn(NIVEIS, nivel)) throw erro('Escolha o nível.');
+  return { codigo, nivel: nivel || '', fase: 'esperando', rodada: 0, jogadores: [novoJogador(lerNome(nome), lerDetetive(detetive))], fim: null };
 }
 export function entrar(e, nome, detetive) {
   if (e.fase !== 'esperando') throw erro('Essa partida já tem dois jogadores.');
@@ -167,7 +176,7 @@ export function armar(e, i, crime, rng) {
   e.jogadores[i].caso = completarCaso(crime, rng);
   if (e.jogadores.every(j => j.caso)) { e.fase = 'investigar'; novaRodada(e, 1); }
 }
-function novaRodada(e, n) { e.rodada = n; for (const j of e.jogadores) { j.fichas = FICHAS; j.confirmou = false; } }
+function novaRodada(e, n) { e.rodada = n; for (const j of e.jogadores) { j.fichas = regra(e).fichas; j.confirmou = false; } }
 
 const chave = a => [a.tipo, a.lugar || '', a.quem || '', a.minuto || ''].join('|');
 // '' se a ação pode ser feita agora, ou o motivo de estar bloqueada
@@ -228,17 +237,17 @@ export function acusar(e, i, dados) {
   }
   if (e.fase !== 'investigar') throw erro('Agora não é hora de acusar.');
   if (j.confirmou) throw erro('Você já fechou esta rodada. Espere o rival.');
-  if (j.fichas < FICHAS) throw erro('A acusação só vale no começo da rodada.');
+  if (j.fichas < regra(e).fichas) throw erro('A acusação só vale no começo da rodada.');
   const a = lerAcusacao(dados);
-  a.rodada = e.rodada; a.certo = acertos(c, a) === 4;
+  const n = acertos(c, a); a.rodada = e.rodada; a.certo = n === 4; if (regra(e).conta) a.acertos = n;
   j.acusacoes.push(a); j.fichas = 0; j.confirmou = true;
   fecharRodada(e);
-  return { certo: a.certo };
+  return { certo: a.certo, acertos: a.acertos };
 }
 function fecharRodada(e) {
   if (!e.jogadores.every(j => j.confirmou)) return;
   const certo = e.jogadores.map(j => j.acusacoes.some(a => a.certo));
-  const fora = e.jogadores.map(j => !j.acusacoes.some(a => a.certo) && j.acusacoes.length >= MAX_ACUSACOES);
+  const fora = e.jogadores.map(j => !j.acusacoes.some(a => a.certo) && j.acusacoes.length >= regra(e).acusacoes);
   if (certo[0] && certo[1]) return terminar(e, menosFichas(e), 'resolveu', [true, true]);
   if (certo[0] || certo[1]) return terminar(e, certo[0] ? 0 : 1, 'resolveu', certo);
   if (fora[0] && fora[1]) return terminar(e, -1, 'errou', [false, false]);
@@ -262,7 +271,7 @@ function terminar(e, vencedor, como, presos) { e.fase = 'fim'; e.fim = { vencedo
 export function visao(e, i) {
   const j = e.jogadores[i], r = e.jogadores[1 - i] || null;
   return {
-    codigo: e.codigo, fase: e.fase, rodada: e.rodada, eu: i,
+    codigo: e.codigo, nivel: e.nivel || '', fase: e.fase, rodada: e.rodada, eu: i,
     nome: j.nome, detetive: j.detetive, pos: j.pos, fichas: j.fichas, gastas: j.gastas, confirmou: j.confirmou, acoes: j.acoes,
     acusacoes: j.acusacoes, final: j.final, meuCrime: j.caso && resumo(j.caso),
     agora: (e.fase === 'investigar' || e.fase === 'final' || e.fase === 'fim') && r && r.caso ? r.caso.agora : null,
