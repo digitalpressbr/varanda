@@ -192,7 +192,7 @@ function telaInvestigar() {
     : ult ? `<div class="fala">${ult.r && ult.r.arma ? `<img src="${src('arma-' + ult.r.arma)}" decoding="sync" alt="">` : ''}<b>${cabeca(ult)}</b>${contar(ult)}</div>` : `<div class="fala"><b>${PESSOA[aqui][0]} está aqui.</b>${PESSOA[aqui][1]}.</div>`;
   const ac = (tipo, nome, extra = {}) => { const a = { tipo, ...extra }, b = tipo === 'andar' ? (V.confirmou || V.fichas < 1 ? 'x' : '') : tenta(a); return bt(`${nome}${pontos(M.CUSTO[tipo])}`, 'acao', tipo, b ? 'off' : ''); };
   return `<div class="barra"><div class="hora serifa">${HORA(V.rodada)}</div><div class="meio">Rodada ${V.rodada} de ${M.RODADAS}<br>${sit}</div><div class="tempo" aria-label="${V.fichas} fichas">${[1, 2, 3].map(k => `<i class="${k <= V.fichas ? 'tem' : ''}"></i>`).join('')}</div>${redondo(I.menu, 'opcoes', 'Opções')}</div>
-    <div class="onde"><span class="serifa">${LUGAR[V.pos][0]}</span><div class="pilulas"><button class="pilula ${V.pos === 'sala' ? '' : 'off'}" data-f="comodo" data-x="${V.pos}">Ver de cima</button>${pilula}</div></div><div class="estica"></div>${cartao}
+    <div class="onde"><span class="serifa">${LUGAR[V.pos][0]}</span><div class="pilulas"><button class="pilula ${V.pos === 'sala' ? '' : 'off'}" data-f="comodo" data-x="${V.pos}">Ver de cima</button>${pilula}</div></div>${atualizar.temNova() ? '<div class="nova"><span>Chegou uma versão nova.</span><button class="pilula" data-f="atualizarJa">Atualizar</button></div>' : ''}<div class="estica"></div>${cartao}
     <div class="acoes">${ac('andar', 'Andar')}${ac('vasculhar', 'Vasculhar')}${ac('escutar', 'Escutar')}${ac('interrogar', 'Interrogar', { quem: aqui, minuto: livreMinuto(aqui) })}</div>
     <div class="trio">${bt('Caderno', 'abrir', 'caderno')}${bt('Acusar', 'abrir', 'acusar', porqueNaoAcusa() ? 'off' : '')}${bt('Fechar rodada', 'fechar', '', V.confirmou ? 'off' : V.fichas === 0 ? 'forte' : '')}</div>`;
 }
@@ -319,7 +319,7 @@ const F = {
     som.clique(); const f = document.createElement('iframe'); f.id = 'comodo'; f.title = 'Sala em 360 graus'; f.src = 'amostra-sala.html?dentro' + (l ? '&partida=' + V.codigo : ''); f.allow = 'autoplay';
     document.body.append(f); som.ambiente('sala'); som.tema(.1); cenario.tempo('calma'); if (!preso) { preso = true; history.pushState({ apagao: 1 }, ''); }
   },
-  sair() { location.href = '../index.html'; }, atualizar() { atualizar.agora(); },
+  sair() { location.href = '../index.html'; }, atualizar() { atualizar.agora(); }, atualizarJa() { location.href = location.pathname + '?sala=' + V.codigo; },
   // quem é você
   jaJoguei() { busca = ''; buscarNomes(); ir('nomes'); },
   souNovo() { escolhido = ''; detetive = ''; digitado = tela === 'nomes' ? busca : ''; ir('novo'); },
@@ -443,7 +443,7 @@ document.addEventListener('visibilitychange', () => {
 som.acordar(); som.quandoTocar(() => { document.body.classList.remove('mudo'); cenario.abertura(); });
 setTimeout(() => { if (som.ligado && !som.tocando()) document.body.classList.add('mudo'); }, 1200);
 ['pointerup', 'touchend', 'keydown'].forEach(n => document.addEventListener(n, () => som.acordar(), { passive: true }));
-atualizar.iniciar(() => ['menu', 'regras'].includes(tela) && !$('comodo'), avisar);
+atualizar.iniciar(() => ['menu', 'regras'].includes(tela) && !$('comodo'), avisar, () => { if (tela === 'investigar' && !painel && !$('comodo')) desenha(); });
 const sala = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 if (sala) {
   history.replaceState(null, '', location.pathname);
