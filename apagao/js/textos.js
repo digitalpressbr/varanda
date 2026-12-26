@@ -3,7 +3,7 @@ export const PESSOA = {
   lorena: ['Lorena', 'Restauradora de quadros'], nina: ['Nina', 'Fotógrafa'], dante: ['Dante', 'Mágico'], ramiro: ['Ramiro', 'Cozinheiro'],
   aurora: ['Aurora', 'Detetive'], tobias: ['Tobias', 'Detetive'],
 };
-export const ARMA = { taca: 'Taça envenenada', faca: 'Faca de cozinha', tesoura: 'Tesoura de poda', remo: 'Remo', estatueta: 'Estatueta de bronze', peso: 'Peso de relógio' };
+export const ARMA = { taca: 'Taça envenenada', faca: 'Faca de cozinha', tesoura: 'Tesoura de poda', remo: 'Remo', estatueta: 'Estatueta de bronze', peso: 'Peso de relógio', revolver: 'Revólver' };
 export const MOTIVO = {
   heranca: ['Herança', 'Queria a fortuna de Otávio.'], ciume: ['Ciúme', 'Um amor mal resolvido.'], divida: ['Dívida', 'Devia mais do que podia pagar.'],
   vinganca: ['Vingança', 'Esperou anos por esta noite.'], segredo: ['Segredo', 'Otávio sabia demais.'], inveja: ['Inveja', 'Queria a vida que era dele.'],

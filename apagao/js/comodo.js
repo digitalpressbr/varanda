@@ -1,16 +1,21 @@
-// Cômodo em 360 graus: girar, achar pista escondida, marcar com alfinete e ver de cima. Os números da câmera vêm de fontes/sala3d/sala.py
+// Cômodo em 360 graus: a foto base cobre tudo e, no que está à vista, entram quadros de alta resolução. As pistas são peças soltas na cena, com foto própria.
 const PI = Math.PI, G = PI / 180, LAT = PI * 1344 / 2970;               // a foto cobre 360 graus e LAT para cima e para baixo
 const VS = 'attribute vec2 p;varying vec2 q;void main(){q=p;gl_Position=vec4(p,0.,1.);}';
 const FS = `precision highp float;varying vec2 q;uniform sampler2D foto;uniform vec2 olho,abre;uniform float t,raio,lat;uniform vec4 luz[4];uniform vec4 cor[4];uniform vec4 janela;uniform vec4 tv;
+uniform sampler2D q0,q1,q2,q3,q4,q5;uniform vec4 onde[6];
+vec3 fino(sampler2D s,vec4 o,vec2 u,vec3 f){if(o.w<=0.)return f;vec2 v=(u-o.xy)*vec2(8.,4.);if(v.x<0.||v.y<0.||v.x>=1.||v.y>=1.)return f;return mix(f,texture2D(s,v*(1.-2.*vec2(o.z,o.z*1.09))+vec2(o.z,o.z*1.09)).rgb,o.w);}
 float ru(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){vec3 d=normalize(vec3(q.x*abre.x,q.y*abre.y,1.));float c=cos(olho.y),s=sin(olho.y);d=vec3(d.x,d.y*c+d.z*s,d.z*c-d.y*s);
 float la=asin(d.y),lo=atan(d.x,d.z)+olho.x;lo=mod(lo+3.14159265,6.2831853)-3.14159265;vec2 u=vec2(lo/6.2831853+.5,.5-la/(2.*lat));
-vec3 f=texture2D(foto,u).rgb;float g=1.;vec3 soma=vec3(0.);
+vec3 f=texture2D(foto,u).rgb;f=fino(q0,onde[0],u,f);f=fino(q1,onde[1],u,f);f=fino(q2,onde[2],u,f);f=fino(q3,onde[3],u,f);f=fino(q4,onde[4],u,f);f=fino(q5,onde[5],u,f);vec3 soma=vec3(0.);
 for(int i=0;i<4;i++){float dx=mod(lo-luz[i].x+3.14159265,6.2831853)-3.14159265;float r=length(vec2(dx*cos(la),la-luz[i].y))/luz[i].z;soma+=f*cor[i].rgb*exp(-r*r)*luz[i].w;}
 vec2 v=(vec2(lo,la)-tv.xy)/tv.zw;if(abs(v.x)<1.&&abs(v.y)<1.){float n=ru(floor(v*vec2(90.,70.))+floor(t*18.));f*=.72+.55*n;f*=1.-.3*smoothstep(.12,0.,abs(fract(v.y*.5+t*.13)-.5));}
 vec2 w=(vec2(lo,la)-janela.xy)/janela.zw;float jan=smoothstep(1.,.9,abs(w.x))*smoothstep(1.,.9,abs(w.y));
 soma+=raio*(f*.9+jan*smoothstep(.05,.3,f.b)*vec3(.3,.38,.5));
 f+=soma;f*=1.-.28*dot(q,q)*.5;gl_FragColor=vec4(f,1.);}`;
+// pista: quadro com perspectiva certa, clareado pela luz do ponto onde está
+const VP = 'attribute vec3 p;attribute vec2 u;varying vec2 v;varying vec2 q;uniform vec2 olho,abre;void main(){float a=cos(olho.x),b=sin(olho.x),k=cos(olho.y),s=sin(olho.y);float X=p.x*a-p.y*b,Z0=p.x*b+p.y*a,Y=p.z*k-Z0*s,Z=Z0*k+p.z*s;gl_Position=vec4(X/abre.x,Y/abre.y,0.,Z);v=u;q=vec2(X/abre.x,Y/abre.y)/max(Z,.01);}';
+const FP = 'precision mediump float;varying vec2 v;varying vec2 q;uniform sampler2D foto;uniform vec3 tom;uniform float raio;void main(){vec4 c=texture2D(foto,v);c.rgb*=(tom+raio*.6)*(1.-.14*min(2.,dot(q,q)));gl_FragColor=c;}';
 const perto = (a, b) => { const d = (a - b + PI) % (2 * PI); return (d < 0 ? d + 2 * PI : d) - PI; };
 const imagem = u => new Promise((ok, nao) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => nao(new Error('Não abriu ' + u)); i.src = u; });
 
@@ -19,18 +24,40 @@ export async function abrirComodo(tela, C, avisa) {
   const foto = await imagem(C.foto), maior = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const L = Math.min(foto.width, maior, 6144), base = document.createElement('canvas'); base.width = L; base.height = Math.round(foto.height * L / foto.width);
   const c = base.getContext('2d'); c.drawImage(foto, 0, 0, L, base.height);
-  for (const p of C.pistas) {                                            // as pistas entram na própria foto, então giram junto
-    const i = await imagem(p.img), w = p.tam * G / (2 * PI) * L, h = w * i.height / i.width; c.save(); c.translate((p.lon * G / (2 * PI) + .5) * L, (.5 - p.lat * G / (2 * LAT)) * base.height);
-    c.rotate((p.gira || 0) * G); c.scale(1, p.achata || 1);
-    const r = document.createElement('canvas'); r.width = i.width; r.height = i.height; const d = r.getContext('2d'); d.drawImage(i, 0, 0); d.globalCompositeOperation = 'source-atop'; d.fillStyle = p.sombra; d.fillRect(0, 0, r.width, r.height);   // escurece para combinar com a luz do lugar
-    if (p.chao) { c.save(); c.scale(1, .22); c.beginPath(); c.arc(0, h * p.chao / .22, w * .6, 0, 7); const g = c.createRadialGradient(0, h * p.chao / .22, 0, 0, h * p.chao / .22, w * .6); g.addColorStop(0, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fill(); c.restore(); }
-    c.drawImage(r, -w / 2, -h / 2, w, h); c.restore();
+  const programa = (v, f) => { const x = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(x, o); } gl.bindAttribLocation(x, 0, 'p'); gl.linkProgram(x); return x; };
+  const pr = programa(VS, FS), pp = programa(VP, FP), lugarDe = {}; gl.useProgram(pr); const U = n => (lugarDe[n] ||= gl.getUniformLocation(pr, n));
+  const tri = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, tri); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0);
+  const fotoBase = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, fotoBase); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, base);
+  // luz do ambiente em volta de um ponto, para a pista combinar com a cena sem sumir no escuro
+  const mini = document.createElement('canvas'); mini.width = 90; mini.height = 41; const mc = mini.getContext('2d', { willReadFrequently: true }); mc.drawImage(base, 0, 0, 90, 41); base.width = 1; const px = mc.getImageData(0, 0, 90, 41).data;
+  const tomDe = (lon, lat) => { const X = Math.round((lon / (2 * PI) + .5) * 90), Y = Math.round((.5 - lat / (2 * LAT)) * 41), m = [0, 0, 0]; let n = 0; for (let a = -3; a <= 3; a++) for (let b = -2; b <= 2; b++) { const k = 4 * (Math.min(40, Math.max(0, Y + b)) * 90 + (X + a + 180) % 90); for (let i = 0; i < 3; i++) m[i] += px[k + i] / 255; n++; } const l = (m[0] * .3 + m[1] * .59 + m[2] * .11) / n || .1, f = Math.min(1.05, .72 + l * 1.15); return m.map(v => f * (.6 + .4 * Math.min(1.5, v / n / l))); };
+  const pecas = [], dir = p => { const d = [p[0] - C.olho[0], p[1] - C.olho[1], p[2] - C.olho[2]]; return { lon: Math.atan2(d[0], d[1]), lat: Math.atan2(d[2], Math.hypot(d[0], d[1])), d }; };
+  for (const p of C.pistas) {
+    const f = await C.fotoDaPista(p), t = document.createElement('canvas'), al = p.foto === 'remo'; t.width = al ? 2048 : 1024; t.height = al ? 512 : p.foto === 'pegadas' ? 2048 : 1024; const tc = t.getContext('2d'); tc.imageSmoothingQuality = 'high'; if (p.deitada && p.foto !== 'sangue' && p.foto !== 'pegadas') { tc.shadowColor = 'rgba(0,0,0,.75)'; tc.shadowBlur = 26; tc.shadowOffsetY = 9; tc.drawImage(f, t.width * .04, t.height * .04, t.width * .92, t.height * .92); } else tc.drawImage(f, 0, 0, t.width, t.height);
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    const [w, h] = p.t, { d } = dir(p.p), n = Math.hypot(d[0], d[1]), g = p.giro === undefined ? 0 : p.giro * G;
+    let a, b;                                                            // a: lado da foto, b: para cima na foto
+    if (p.deitada) { b = p.giro === undefined ? [d[0] / n, d[1] / n, 0] : [-Math.sin(g), Math.cos(g), 0]; a = [b[1], -b[0], 0]; } else { a = [d[1] / n, -d[0] / n, 0]; const i = Math.min(1, -d[2] / Math.hypot(...d)); b = [d[0] / n * i, d[1] / n * i, Math.sqrt(1 - i * i)]; }
+    const c0 = p.deitada ? d : d.map((v, i) => v + b[i] * h * .22), pt = (x, y) => c0.map((v, i) => v + a[i] * w * x + b[i] * h * y), v = [[-.5, -.5, 0, 1], [.5, -.5, 1, 1], [-.5, .5, 0, 0], [.5, .5, 1, 0]].flatMap(([x, y, s, z]) => [...pt(x, y), s, z]);
+    const bf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+    const meio = dir(c0.map((x, i) => x + C.olho[i])), dist = Math.hypot(...c0); p.lon = meio.lon; p.lat = meio.lat; p.raio = Math.atan(Math.max(w, h) * .5 / dist); pecas.push({ p, tex, bf, tom: tomDe(meio.lon, meio.lat) });
   }
-  const pr = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(pr, o); }
-  gl.linkProgram(pr); gl.useProgram(pr); const U = n => gl.getUniformLocation(pr, n);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'p'); gl.vertexAttribPointer(gl.getAttribLocation(pr, 'p'), 2, gl.FLOAT, false, 0, 0);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, base); base.width = 1;
+  const pu = gl.getAttribLocation(pp, 'u'), PU = Object.fromEntries(['olho', 'abre', 'tom', 'raio', 'foto'].map(n => [n, gl.getUniformLocation(pp, n)]));
+  // quadros de alta resolução: 8 colunas por 4 linhas, só os que estão à vista, no máximo 10 guardados
+  const quadros = new Map(); let ultimaTroca = 0, pedindo = 0;
+  const alta = t => {
+    if (!C.zoom) return []; const A = abre(), L = []; for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) { const lon = ((i + .5) / 8 - .5) * 2 * PI, lat = (.5 - (j + .5) / 4) * 2 * LAT; L.push({ n: `${i}${j}`, i, j, d: distancia({ lon, lat }, { lon: e.lon, lat: e.lat }) }); }
+    const v = L.sort((a, b) => a.d - b.d).slice(0, 6).filter(q => q.d < Math.atan(Math.hypot(...A)) + .45), parado = Math.abs(e.vl) < .5;
+    if (parado && t - ultimaTroca > 90 && pedindo < 2) for (const q of v) if (!quadros.has(q.n)) {
+      const k = { usado: t, pronto: 0 }; quadros.set(q.n, k); pedindo++; ultimaTroca = t;
+      imagem(`${C.zoom}-${q.n}.webp`).then(i => window.createImageBitmap ? createImageBitmap(i) : i).then(i => { pedindo--; if (!e.viva) return; k.tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, k.tex); for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, i); k.sobra = 4 / i.width; gl.activeTexture(gl.TEXTURE0); k.pronto = performance.now(); i.close && i.close(); }).catch(() => { pedindo--; k.falhou = true; setTimeout(() => quadros.get(q.n) === k && quadros.delete(q.n), 15000); });
+      break;
+    }
+    v.forEach(q => { const k = quadros.get(q.n); if (k) k.usado = t; });
+    if (quadros.size > 10) { const [n, k] = [...quadros].filter(x => x[1].pronto).sort((a, b) => a[1].usado - b[1].usado)[0] || []; if (n && k.usado < t) { gl.deleteTexture(k.tex); quadros.delete(n); } }
+    return v.map(q => ({ ...q, k: quadros.get(q.n) })).filter(q => q.k && q.k.pronto);
+  };
   const e = { lon: C.inicio * G, lat: -8 * G, vl: 0, va: 0, zoom: 1, raio: 0, viva: true, indo: null, mudou: true };
   const abre = () => { const A = tela.clientWidth / tela.clientHeight || 1, m = Math.tan((A < 1 ? 62 : 84) * G / 2) / e.zoom; return A < 1 ? [m, m / A] : [m, m / A]; };
   const limite = () => Math.max(0, 77 * G - Math.atan(abre()[1]));
@@ -45,26 +72,32 @@ export async function abrirComodo(tela, C, avisa) {
     if (e.indo) { const k = 1 - Math.exp(-dt * 6); e.lon += perto(e.indo.lon, e.lon) * k; e.lat += (e.indo.lat - e.lat) * k; e.zoom += (e.indo.zoom - e.zoom) * k; if (Math.abs(perto(e.indo.lon, e.lon)) < .002 && Math.abs(e.indo.zoom - e.zoom) < .01) e.indo = null; }
     else if (!dedos.size) { e.lon += e.vl * dt; e.lat += e.va * dt; const f = Math.exp(-dt * 4); e.vl *= f; e.va *= f; } segura();
     const D = Math.min(2, devicePixelRatio), w = Math.round(tela.clientWidth * D), h = Math.round(tela.clientHeight * D); if (tela.width !== w || tela.height !== h) { tela.width = w; tela.height = h; }
+    gl.useProgram(pr); gl.disable(gl.BLEND); gl.bindBuffer(gl.ARRAY_BUFFER, tri); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); if (pu > 0) gl.disableVertexAttribArray(pu);
+    const finos = alta(t), onde = new Float32Array(24); for (let k = 0; k < 6; k++) { const q = finos[k]; gl.activeTexture(gl.TEXTURE1 + k); gl.bindTexture(gl.TEXTURE_2D, q ? q.k.tex : fotoBase); gl.uniform1i(U('q' + k), k + 1); if (q) onde.set([q.i / 8, q.j / 4, q.k.sobra, Math.min(1, (t - q.k.pronto) / 250)], k * 4); }
+    gl.uniform4fv(U('onde'), onde); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fotoBase); gl.uniform1i(U('foto'), 0);
     gl.viewport(0, 0, w, h); const s = (t - T0) / 1000, ch = Math.sin(s * 11) * .5 + Math.sin(s * 17.3) * .3 + Math.sin(s * 5.1) * .4, falha = Math.sin(s * .9) > .985 || Math.sin(s * 2.7 + 1) > .996 ? -.42 : 0; e.raio *= Math.exp(-dt * 5);
-    const lz = C.luzes; gl.uniform4fv(U('luz'), lz.flatMap(z => [z.lon * G, z.lat * G, z.raio * G, z.tipo === 'fogo' ? .16 * ch : z.tipo === 'abajur' ? falha + .02 * ch : .05 * Math.sin(s * 23)])); gl.uniform4fv(U('cor'), lz.flatMap(z => [...z.cor, 1]));
-    gl.uniform4f(U('tv'), C.tv.lon * G, C.tv.lat * G, C.tv.w * G, C.tv.h * G); gl.uniform4f(U('janela'), C.janela.lon * G, C.janela.lat * G, C.janela.w * G, C.janela.h * G);
+    const lz = [...C.luzes, ...Array(4).fill({ tipo: '', lon: 0, lat: 900, raio: 1, cor: [0, 0, 0] })].slice(0, 4); gl.uniform4fv(U('luz'), lz.flatMap(z => [z.lon * G, z.lat * G, z.raio * G, z.tipo === 'fogo' ? .16 * ch : z.tipo === 'abajur' ? falha + .02 * ch : z.tipo ? .05 * Math.sin(s * 23) : 0])); gl.uniform4fv(U('cor'), lz.flatMap(z => [...z.cor, 1]));
+    gl.uniform4fv(U('tv'), (C.tv || [0, 900, 1, 1]).map(v => v * G)); gl.uniform4fv(U('janela'), (C.janela || [0, 900, 1, 1]).map(v => v * G));
     gl.uniform2f(U('olho'), e.lon, e.lat); gl.uniform2f(U('abre'), ...abre()); gl.uniform1f(U('t'), s % 100); gl.uniform1f(U('raio'), e.raio); gl.uniform1f(U('lat'), LAT);
-    gl.drawArrays(gl.TRIANGLES, 0, 3); avisa.quadro && avisa.quadro();
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (pecas.length) { gl.useProgram(pp); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enableVertexAttribArray(pu); gl.uniform2f(PU.olho, e.lon, e.lat); gl.uniform2f(PU.abre, ...abre()); gl.uniform1f(PU.raio, e.raio); gl.uniform1i(PU.foto, 0);
+      for (const c of pecas) { gl.bindBuffer(gl.ARRAY_BUFFER, c.bf); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.vertexAttribPointer(pu, 2, gl.FLOAT, false, 20, 12); gl.bindTexture(gl.TEXTURE_2D, c.tex); gl.uniform3f(PU.tom, ...c.tom); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
+    avisa.quadro && avisa.quadro();
   };
   // dedo: um gira, dois aproximam; toque curto escolhe
   const dedos = new Map(); let ini = null, vao = 0;
   tela.addEventListener('pointerdown', v => { try { tela.setPointerCapture(v.pointerId); } catch (_) {} dedos.set(v.pointerId, [v.clientX, v.clientY]); e.vl = e.va = 0; e.indo = null; ini = dedos.size === 1 ? { x: v.clientX, y: v.clientY, t: performance.now(), foi: false } : null; vao = 0; });
   tela.addEventListener('pointermove', v => {
     const a = dedos.get(v.pointerId); if (!a) return; const dx = v.clientX - a[0], dy = v.clientY - a[1]; dedos.set(v.pointerId, [v.clientX, v.clientY]);
-    if (dedos.size === 2) { const [p, q] = [...dedos.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (vao) e.zoom = Math.max(1, Math.min(3, e.zoom * d / vao)); vao = d; return; }
+    if (dedos.size === 2) { const [p, q] = [...dedos.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (vao) e.zoom = Math.max(1, Math.min(2.6, e.zoom * d / vao)); vao = d; return; }
     if (ini && Math.hypot(v.clientX - ini.x, v.clientY - ini.y) > 9) ini.foi = true; if (ini && !ini.foi) return;
     const r = abre(), kx = 2 * r[0] / tela.clientWidth, ky = 2 * r[1] / tela.clientHeight; e.lon -= dx * kx; e.lat += dy * ky; segura(); e.vl = .7 * e.vl - .3 * dx * kx * 60; e.va = .7 * e.va + .3 * dy * ky * 60;
   });
   const solta = v => { if (!dedos.delete(v.pointerId)) return; const r = tela.getBoundingClientRect(); if (v.type === 'pointerup' && ini && !ini.foi && performance.now() - ini.t < 600) { e.vl = e.va = 0; avisa.toque(direcao(v.clientX - r.left, v.clientY - r.top)); } ini = null; vao = 0; };
   tela.addEventListener('pointerup', solta); tela.addEventListener('pointercancel', solta);
-  tela.addEventListener('wheel', v => { v.preventDefault(); e.indo = null; e.zoom = Math.max(1, Math.min(3, e.zoom * Math.exp(-v.deltaY * .001))); }, { passive: false });
+  tela.addEventListener('wheel', v => { v.preventDefault(); e.indo = null; e.zoom = Math.max(1, Math.min(2.6, e.zoom * Math.exp(-v.deltaY * .001))); }, { passive: false });
   requestAnimationFrame(quadro);
-  return { e, naTela, girar: (a, b) => { e.indo = { lon: e.lon + a * G, lat: Math.max(-limite(), Math.min(limite(), e.lat + b * G)), zoom: e.zoom }; }, olhar: (lon, lat, zoom = 1) => { e.indo = { lon, lat, zoom }; }, raio: () => { e.raio = 1; setTimeout(() => { e.raio = .8; }, 190); }, fechar: () => { e.viva = false; } };
+  return { e, naTela, girar: (a, b) => { e.indo = { lon: e.lon + a * G, lat: Math.max(-limite(), Math.min(limite(), e.lat + b * G)), zoom: e.zoom }; }, olhar: (lon, lat, zoom = 1) => { e.indo = { lon, lat, zoom }; }, raio: () => { e.raio = 1; setTimeout(() => { e.raio = .8; }, 190); }, fechar: () => { e.viva = false; const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }, quadros };
 }
 export const distancia = (a, b) => Math.acos(Math.min(1, Math.sin(a.lat) * Math.sin(b.lat) + Math.cos(a.lat) * Math.cos(b.lat) * Math.cos(a.lon - b.lon)));
 // onde a direção encosta no cômodo (chão, teto ou parede) e em que ponto da vista de cima isso aparece, em %

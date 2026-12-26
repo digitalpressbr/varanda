@@ -29,3 +29,12 @@ body { background: #04070d; }
   #ficha > * { max-width: none; } #ficha .prova { float: left; height: 100px; margin: 0 18px 8px 0; }
 }
 @media (prefers-reduced-motion: reduce) { .brilho, #ficha { animation: none; } }
+.pe .so { margin-bottom: 8px; }
+.cabeca .redondo + .redondo { margin-left: -2px; }
+#ampliada { position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column; background: radial-gradient(circle at 50% 38%, #2b3446, #0a0f18 72%); animation: abre .25s; } #ampliada.oculto { display: none; }
+@keyframes abre { from { opacity: 0; } }
+#ampliada .palco { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; }
+#ampliada .foto { position: absolute; left: 50%; top: 50%; filter: drop-shadow(0 14px 18px rgba(0, 0, 0, .6)); user-select: none; -webkit-user-drag: none; pointer-events: none; }
+#ampliada .conta { position: relative; z-index: 1; padding: 16px 18px max(18px, env(safe-area-inset-bottom)); background: #0b1423; border-top: 2px solid var(--ambar); } #ampliada .conta > * { max-width: 620px; margin-left: auto; margin-right: auto; }
+#ampliada h2 { flex: 1; font-size: 27px; } #ampliada .fecho { display: flex; align-items: start; gap: 10px; } #ampliada p { margin: 6px auto 14px; } #ampliada .bt { margin-bottom: 0; }
+@media (orientation: landscape) { #ampliada { flex-direction: row; } #ampliada .conta { width: min(38vw, 400px); border-top: 0; border-left: 2px solid var(--ambar); display: flex; flex-direction: column; justify-content: center; } #ampliada .conta > * { width: 100%; } }

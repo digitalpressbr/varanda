@@ -2,7 +2,7 @@
 // e no servidor (que confere tudo de novo). Nada aqui depende de tela nem de internet.
 
 export const SUSPEITOS = ['violeta', 'icaro', 'celeste', 'benicio', 'lorena', 'nina', 'dante', 'ramiro'];
-export const ARMAS = ['taca', 'faca', 'tesoura', 'remo', 'estatueta', 'peso'];
+export const ARMAS = ['taca', 'faca', 'tesoura', 'remo', 'estatueta', 'peso', 'revolver'];
 export const MOTIVOS = ['heranca', 'ciume', 'divida', 'vinganca', 'segredo', 'inveja'];
 export const DETETIVES = ['aurora', 'tobias'];
 export const PASSAGENS = {
@@ -140,6 +140,8 @@ export function completarCaso(crime, rng = Math.random) {
     const o = embaralha(outros, rng);
     c.pistas = [embaralha([c.motivo, o[0], o[1]], rng), embaralha([c.motivo, o[2], o[3]], rng)];   // só o motivo certo aparece nas duas
     c.agora = Object.fromEntries(embaralha(LUGARES, rng).map((l, i) => [l, SUSPEITOS[i]]));
+    const passou = embaralha([...new Set(c.roteiro)].filter(l => l !== 'sala'), rng);           // quatro inocentes ouviram barulho por onde o culpado passou
+    c.palpites = Object.fromEntries(embaralha(ino, rng).map((s, i) => [s, i < 4 ? passou[i % passou.length] : ''])); c.palpites[c.culpado] = '';
     return c;
   }
   throw erro('Não deu para fechar este crime. Mude a mentira do culpado.');
@@ -178,6 +180,9 @@ export function armar(e, i, crime, rng) {
 }
 function novaRodada(e, n) { e.rodada = n; for (const j of e.jogadores) { j.fichas = regra(e).fichas; j.confirmou = false; } }
 
+// lugares por onde o culpado passou depois do crime: ali ficam pegadas
+export const comPegadas = c => [...new Set(c.roteiro.slice(c.minuto))].filter(l => l !== c.lugar);
+
 const chave = a => [a.tipo, a.lugar || '', a.quem || '', a.minuto || ''].join('|');
 // '' se a ação pode ser feita agora, ou o motivo de estar bloqueada
 export function bloqueio(v, a) {        // v = { fase, confirmou, fichas, pos, agora, acoes }
@@ -210,9 +215,11 @@ export function agir(e, i, a) {
     if (c.lugar === j.pos) r.crime = c.minuto;                 // o relógio de Otávio parou na hora do crime
     if (c.largou === j.pos) r.arma = c.arma;
     const p = c.papeis.indexOf(j.pos); if (p >= 0) r.papel = c.pistas[p];
+    if (comPegadas(c).includes(j.pos)) r.pegadas = true;
   }
   if (a.tipo === 'escutar') reg.r = { minutos: c.roteiro.map((l, k) => (l === j.pos ? k + 1 : 0)).filter(Boolean) };
-  if (a.tipo === 'interrogar') { reg.quem = a.quem; reg.minuto = a.minuto; reg.r = depoimento(c, a.quem, a.minuto); }
+  if (a.tipo === 'interrogar') { reg.quem = a.quem; reg.minuto = a.minuto; reg.r = depoimento(c, a.quem, a.minuto);
+    if (c.palpites && !j.acoes.some(x => x.quem === a.quem)) reg.r.ouviu = c.palpites[a.quem]; }                 // na primeira conversa conta também o que ouviu
   j.acoes.push(reg);
   return reg;
 }

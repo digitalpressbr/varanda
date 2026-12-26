@@ -3,10 +3,10 @@ import * as M from './motor.js';
 import { PESSOA, ARMA, MOTIVO, LUGAR, RELOGIO } from './textos.js';
 
 export function pensar(v) {
-  const k = { lugar: null, minuto: null, arma: null, motivos: M.MOTIVOS.slice(), dep: {}, passou: [], papeis: 0 };
+  const k = { lugar: null, minuto: null, arma: null, motivos: M.MOTIVOS.slice(), dep: {}, passou: [], papeis: 0, ouviu: {} };
   for (const a of v.acoes) {
     if (a.tipo === 'vasculhar') { if (a.r.crime) { k.lugar = a.lugar; k.minuto = a.r.crime; } if (a.r.arma) k.arma = a.r.arma; if (a.r.papel) { k.papeis++; k.motivos = k.motivos.filter(m => a.r.papel.includes(m)); } }
-    if (a.tipo === 'interrogar') (k.dep[a.minuto] ||= {})[a.quem] = a.r;
+    if (a.tipo === 'interrogar') { (k.dep[a.minuto] ||= {})[a.quem] = a.r; if (a.r.ouviu) k.ouviu[a.r.ouviu] ||= a.quem; }
     if (a.tipo === 'escutar') for (const m of a.r.minutos) k.passou.push([m, a.lugar]);
   }
   k.suspeitos = M.SUSPEITOS.filter(x => !porque(k, x));
@@ -46,7 +46,7 @@ export function conselho(v) {
   const fechar = t => ({ texto: t, acao: { tipo: 'fechar' }, botao: 'fechar' });
   if (v.fase === 'final') return acusar(`Pelo que você descobriu, marque ${itens}.`);
   if (v.fase !== 'investigar' || v.confirmou) return null;
-  if (!v.acoes.length) return { texto: `Você tem ${r.fichas} fichas por rodada. Recomendo começar por Vasculhar: gasta 1 ficha e procura a arma, o papel rasgado e o lugar do crime.`, acao: { tipo: 'vasculhar' }, botao: 'vasculhar' };
+  if (!v.acoes.length) return { texto: `Você tem ${r.fichas} fichas por rodada. Recomendo começar por Vasculhar: gasta 1 ficha e procura sangue, pegadas, arma e papel rasgado.`, acao: { tipo: 'vasculhar' }, botao: 'vasculhar' };
   if (pronto) {
     const c = contradicao(k, palpite.culpado) || `Só ${PESSOA[palpite.culpado][0]} ainda pode ter mentido.`;
     return cheio ? acusar(`${c} Você já tem tudo. Toque em Acusar e marque ${itens}.`) : fechar(`${c} Caso resolvido. Feche a rodada, porque acusar só vale com todas as fichas.`);
@@ -62,7 +62,8 @@ export function conselho(v) {
   const vascular = l => falta.length && !feito('vasculhar', l), ouvir = l => pergunta && !dep[v.agora[l]];
   const alvos = M.LUGARES.filter(l => l !== v.pos && (vascular(l) || ouvir(l)));
   if (!alvos.length) return fechar('Não há mais o que procurar por aqui. Feche a rodada.');
-  const c = caminho(v.pos, alvos), fim = c[c.length - 1], motivo = vascular(fim) ? 'ainda falta vasculhar lá' : `${PESSOA[v.agora[fim]][0]} está lá e ainda não falou sobre ${RELOGIO(k.minuto)}`;
+  const perto = caminho(v.pos, alvos), ouvidos = alvos.filter(l => vascular(l) && k.ouviu[l]), com = ouvidos.length && caminho(v.pos, ouvidos);
+  const c = com && com.length <= perto.length + 1 ? com : perto, fim = c[c.length - 1], motivo = vascular(fim) ? (k.ouviu[fim] ? `${PESSOA[k.ouviu[fim]][0]} ouviu barulho lá` : 'ainda falta vasculhar lá') : `${PESSOA[v.agora[fim]][0]} está lá e ainda não falou sobre ${RELOGIO(k.minuto)}`;
   return { texto: c.length > 2 ? `Vá ${LUGAR[c[1]][2]}, que é caminho ${LUGAR[fim][2]}: ${motivo}.` : `Você já olhou aqui. Vá ${LUGAR[fim][2]}: ${motivo}.`, acao: { tipo: 'andar', lugar: c[1] }, botao: 'andar' };
 }
 // o que aprender com a última resposta. Cada lição aparece uma vez por treino.
@@ -70,8 +71,8 @@ export function licao(v, dadas) {
   const a = v.acoes[v.acoes.length - 1], acu = v.acusacoes[v.acusacoes.length - 1];
   if (acu && acu.rodada === v.rodada - 1 && !acu.certo && (!a || a.rodada < v.rodada)) return ['errou' + acu.rodada, acu.acertos === undefined ? 'A acusação tinha algo errado. Confira o caderno antes da próxima.' : `Você acertou ${acu.acertos} de 4 itens. Confira o caderno antes da próxima.`];
   if (!a) return null;
-  const l = a.tipo === 'vasculhar' ? [a.r.crime && ['crime', 'O relógio parado mostra o lugar e a hora do crime.'], a.r.papel && ['papel', 'O motivo certo está entre esses três e se repete na outra metade.'], a.r.arma && ['arma', 'Essa é a arma do crime. Já é um dos 4 itens da acusação.'], !Object.keys(a.r).length && ['nada', 'Nada aqui também ajuda: é um lugar a menos.']]
+  const l = a.tipo === 'vasculhar' ? [a.r.crime && ['crime', 'O relógio parado mostra o lugar e a hora do crime.'], a.r.papel && ['papel', 'O motivo certo está entre esses três e se repete na outra metade.'], a.r.arma && ['arma', 'Essa é a arma do crime. Já é um dos 4 itens da acusação.'], a.r.pegadas && ['pegadas', 'Pegadas mostram que o culpado passou por aqui depois do crime.'], !Object.keys(a.r).length && ['nada', 'Nada aqui também ajuda: é um lugar a menos.']]
     : a.tipo === 'escutar' ? [['escutar', 'Escutar mostra os horários em que o culpado passou por aqui.']]
-    : a.tipo === 'interrogar' ? [['interrogar', 'No Caderno, a página Quadro compara o que cada um disse.']] : [];
+    : a.tipo === 'interrogar' ? [a.r.ouviu && ['ouviu', 'O barulho que a pessoa ouviu mostra um lugar por onde o culpado passou.'], ['interrogar', 'No Caderno, a página Quadro compara o que cada um disse.']] : [];
   return l.filter(Boolean).find(([c]) => !dadas.includes(c)) || null;
 }

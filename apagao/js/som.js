@@ -28,6 +28,16 @@ const FICA = { chuva: .17, sala: .48, cozinha: .8, adega: .25, estufa: .55, relo
 export function leitura(n) { if (n === nivel) return; nivel = n; if (ctx) { fundo.gain.cancelScheduledValues(ctx.currentTime); fundo.gain.setTargetAtTime(n, ctx.currentTime, .5); } }
 // o fundo abre espaço por alguns segundos para o som que o jogador precisa ouvir
 export function destaque(seg) { if (!ctx) return; const t = ctx.currentTime, g = fundo.gain; g.cancelScheduledValues(t); g.setTargetAtTime(nivel * .2, t, .1); g.setTargetAtTime(nivel, t + seg, .6); }
+// voz de um suspeito: toca em sequência os trechos [início, fim] do arquivo dele. O fundo abaixa enquanto fala
+let vozes = [], vezVoz = 0; const dono = [];
+export async function voz(quem, trechos, espera = 0) {
+  calarVoz(); if (!ctx) return 0; const n = vezVoz, t0 = ctx.currentTime, b = await pega('voz-' + quem); if (!b || n !== vezVoz || !tocando()) return 0;
+  if (!dono.includes(quem)) { dono.push(quem); if (dono.length > 3) delete guardado['voz-' + dono.shift()]; }                     // guarda só as três últimas vozes abertas
+  let t = Math.max(ctx.currentTime + .05, t0 + espera); const ini = t;
+  for (const [a, z] of trechos) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = 1.25; s.connect(g); g.connect(geral); s.start(t, a, z - a); vozes.push({ s, g }); t += z - a + .22; }
+  fundo.gain.cancelScheduledValues(ctx.currentTime); fundo.gain.setTargetAtTime(nivel * .3, ini, .15); fundo.gain.setTargetAtTime(nivel, t, .6); return t - ini;
+}
+export function calarVoz() { vezVoz++; if (!vozes.length) return; for (const { s, g } of vozes) { g.gain.setTargetAtTime(0, ctx.currentTime, .03); try { s.stop(ctx.currentTime + .15); } catch (_) {} } vozes = []; fundo.gain.cancelScheduledValues(ctx.currentTime); fundo.gain.setTargetAtTime(nivel, ctx.currentTime, .3); }
 let pedido = 0;
 export async function ambiente(nome, abertura) {
   if (!ctx || (atual && atual.nome === nome)) return;
