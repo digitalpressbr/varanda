@@ -15,7 +15,12 @@ const CURTO = { sala: 'Sala', cozinha: 'Cozinha', adega: 'Adega', estufa: 'Estuf
 const minusc = t => t[0].toLowerCase() + t.slice(1);
 
 let V = null, versao = 0, tela = 'menu', ocupado = false, fala = null, semRede = false;
-let perfil = ler('perfil', { nome: '', detetive: '' }), modo = 'criar', codigo = '';
+let perfil = ler('perfil', { nome: '', detetive: '' }), codigo = '', convite = false;
+let jogadores = ler('jogadores', []), busca = '', buscandoNomes = false, digitado = '', escolhido = '', detetive = '';   // tela de quem é você
+let abriu = false, deOnde = 'menu', notas = '';
+const FORA = ['menu', 'nomes', 'novo', 'entrar', 'regras'];      // telas fora da partida
+const temPerfil = () => perfil.nome.trim().length > 1 && M.DETETIVES.includes(perfil.detetive);
+const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 let R = null, passo = 0;                       // crime que está sendo armado
 let painel = null, aba = 'pistas', acus = {};
 let marcas = {};
@@ -53,23 +58,42 @@ function avisar(t, ms = 3200) { const a = $('aviso'); a.textContent = t; a.class
 const negar = t => { som.negado(); avisar(t); };
 const marca = '<div class="marca"><img src="img/digitalpress.png" alt="">Desenvolvido por Digital Press BR</div>';
 
+// frase de cada partida guardada, no botão Continuar
+function descreve(g) {
+  const i = g.info || {}, com = g.treino ? 'Treino' : i.rival ? `Contra ${i.rival}` : `Código ${g.codigo}`;
+  return `${com}, ${{ esperando: 'esperando o rival', armar: 'armando o crime', investigar: `rodada ${i.rodada}`, final: 'última acusação', fim: 'terminou' }[i.fase] || 'em andamento'}`;
+}
+const pilula = `<button class="pilula" data-f="abrir" data-x="sair">Sair</button>`;
+
 // ---------- telas ----------
 const T = {
   menu() {
-    cenario.fundo('casa'); som.ambiente('chuva'); som.tema(.28);
-    const g = rede.guardada(), novo = !ler('conhece', false);
-    const titulo = '<div class="titulo"><h1>O Apagão da Meia-Noite</h1><p>A luz caiu por 7 minutos. Quando voltou, Otávio Bragança estava morto.</p><p class="ouvir">Toque na tela para ouvir a tempestade</p></div><div class="estica"></div>';
-    if (novo) return `${titulo}<div>${bt('Sou novo', 'souNovo', '', 'forte')}${bt('Já joguei', 'jaJoguei')}</div>${marca}`;
-    return `${titulo}<div class="menuBts">${g ? bt(g.treino ? 'Voltar ao treino' : `Voltar à partida ${g.codigo}`, 'retomar', '', 'forte') : ''}${bt('Criar partida', 'quem', 'criar', g ? '' : 'forte')}${bt('Entrar com código', 'quem', 'entrar')}${bt('Treinar sozinho', 'quem', 'treino')}${bt('Como jogar', 'regras')}</div>
-      <div class="duplo">${bt('Outros jogos', 'sair', '', 'liso')}${bt('Atualizar', 'atualizar', '', 'liso')}</div>${marca}`;
+    cenario.fundo('casa'); som.ambiente('chuva', !abriu); som.tema(.2); abriu = true;
+    const titulo = '<div class="titulo"><h1>O Apagão da Meia-Noite</h1><p>A luz caiu por 7 minutos. Quando voltou, Otávio Bragança estava morto.</p><p class="ouvir">Toque na tela para ouvir a tempestade</p></div><div class="estica"></div>', alto = `<div class="alto">${redondo(I.som(), 'som', som.ligado ? 'Desligar o som' : 'Ligar o som')}</div>`;
+    if (!temPerfil()) return `${alto}${titulo}<div>${bt('Já joguei', 'jaJoguei', '', 'forte')}${bt('Sou novo', 'souNovo')}</div>${bt('Outros jogos', 'sair', '', 'liso')}${marca}`;
+    const l = rede.guardadas();
+    return `${alto}${titulo}<div class="menuBts">${l.map((g, k) => bt(`Continuar<small>${esc(descreve(g))}</small>`, 'retomar', g.codigo, k ? '' : 'forte')).join('')}${bt('Criar partida', 'nova', 'criar', l.length ? '' : 'forte')}${bt('Entrar com código', 'comCodigo')}</div>
+      <div class="duplo">${bt('Treinar sozinho', 'nova', 'treino')}${bt('Como jogar', 'regras')}</div><div class="duplo">${bt('Outros jogos', 'sair', '', 'liso')}${bt('Atualizar', 'atualizar', '', 'liso')}</div>
+      <button class="quemsou" data-f="jaJoguei"><img src="${src('rosto-' + perfil.detetive)}" decoding="sync" alt=""><span>Jogando: <b>${esc(perfil.nome)}</b></span><u>Trocar</u></button>${marca}`;
   },
-  quem() {
+  nomes() {
     cenario.fundo('casa', null, true);
-    return `${topo({ criar: 'Criar partida', entrar: 'Entrar na partida', treino: 'Treinar sozinho' }[modo], 'menu')}
-      ${modo === 'entrar' ? `<div><p class="dica">Código da partida</p><input type="text" class="codigo" id="codigo" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(codigo)}" placeholder="ABCD"></div>` : ''}
-      <div><p class="dica">Seu nome</p><input type="text" id="nome" maxlength="14" autocomplete="off" value="${esc(perfil.nome)}" placeholder="Escreva seu nome"></div>
-      <div><p class="dica">Seu detetive</p><div class="grade larga">${M.DETETIVES.map(d => ficha('detetive', d, 'detetive', perfil.detetive === d ? 'sim' : '')).join('')}</div></div>
-      <div class="estica"></div>${bt({ criar: 'Criar', entrar: 'Entrar', treino: 'Começar' }[modo], 'comecar', '', 'forte')}`;
+    const c = semAcento(busca), l = jogadores.filter(j => semAcento(j.nome).includes(c));
+    return `${topo('Quem é você?', 'menu')}${jogadores.length > 10 ? `<input type="text" id="busca" autocomplete="off" value="${esc(busca)}" placeholder="Procurar nome">` : ''}
+      <div class="nomes">${l.map(j => `<button class="bt" data-f="souEu" data-x="${esc(j.nome)}">${j.detetive ? `<img src="${src('rosto-' + j.detetive)}" decoding="sync" alt="">` : '<i></i>'}<span>${esc(j.nome)}</span></button>`).join('')}</div>
+      ${l.length ? '' : `<p class="dica">${buscandoNomes ? 'Procurando os nomes...' : 'Nenhum nome encontrado.'}</p>`}<div class="estica"></div>${bt('Meu nome não está aqui', 'souNovo')}`;
+  },
+  novo() {
+    cenario.fundo('casa', null, true);
+    return `${topo(escolhido ? `Oi, ${esc(escolhido)}` : 'Sou novo', 'menu')}
+      ${escolhido ? '' : `<div><p class="dica">Seu nome</p><input type="text" id="nome" maxlength="20" autocomplete="off" autocapitalize="words" value="${esc(digitado)}" placeholder="Escreva seu nome"></div>`}
+      <div><p class="dica">Escolha seu detetive</p><div class="grade larga">${M.DETETIVES.map(d => ficha('detetive', d, 'detetive', detetive === d ? 'sim' : '')).join('')}</div></div>
+      <div class="estica"></div>${bt('Continuar', 'guardarPerfil', '', 'forte')}`;
+  },
+  entrar() {
+    cenario.fundo('casa', null, true);
+    return `${topo('Entrar na partida', 'menu')}<div><p class="dica">Código que seu rival mandou</p><input type="text" class="codigo" id="codigo" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(codigo)}" placeholder="ABCD"></div>
+      <div class="estica"></div>${bt('Entrar', 'nova', 'entrar', 'forte')}`;
   },
   regras() {
     cenario.fundo('casa', null, true);
@@ -84,18 +108,18 @@ const T = {
   },
   espera() {
     cenario.fundo('casa', null, true);
-    return `${topo('Chame seu rival', 'menu')}<div class="estica"></div><div><p class="dica">Código da partida</p><div class="codigao serifa">${V.codigo}</div>
+    return `${topo('Chame seu rival', null, pilula)}<div class="estica"></div><div><p class="dica">Código da partida</p><div class="codigao serifa">${V.codigo}</div>
       <p class="dica">Seu rival entra com este código ou abre o link no outro celular.</p>${bt('Mandar o link', 'mandar', '', 'forte')}<p class="passo">Esperando o rival entrar...</p></div><div class="estica"></div>`;
   },
-  armar() { cenario.fundo('casa', null, true); som.ambiente('sotao'); som.tema(.45); return telaArmar(); },
+  armar() { cenario.fundo('casa', null, true); som.ambiente('sotao'); som.tema(.3); return telaArmar(); },
   esperaCrime() {
     cenario.fundo('casa', null, true);
-    return `${topo('Seu crime está armado', null, redondo(I.menu, 'opcoes', 'Opções'))}<div class="estica"></div><div><div class="contra"><div><img src="${src('rosto-' + V.detetive)}" decoding="sync" alt=""><b>${esc(V.nome)}</b>Pronto</div><div><img src="${src('rosto-' + V.rival.detetive)}" decoding="sync" alt=""><b>${esc(V.rival.nome)}</b>Armando o crime</div></div><p class="passo">A investigação começa quando os dois terminarem.</p></div><div class="estica"></div>`;
+    return `${topo('Seu crime está armado', null, redondo(I.menu, 'opcoes', 'Opções'))}<div class="estica"></div><div><div class="contra"><div><img src="${src('rosto-' + V.detetive)}" decoding="sync" alt=""><b>${esc(V.nome)}</b>Pronto</div><div><img src="${src('rosto-' + V.rival.detetive)}" decoding="sync" alt=""><b>${esc(V.rival.nome)}</b>Armando o crime</div></div><p class="passo">A investigação começa quando os dois terminarem.</p></div><div class="estica"></div>${bt('Sair e voltar depois', 'abrir', 'sair')}`;
   },
   investigar() { return telaInvestigar(); },
   final() {
     cenario.fundo('sala', null, true); som.ambiente('sala');
-    if (V.final) return `${topo('Acusação enviada')}<div class="estica"></div><p class="dica">Esperando ${esc(V.rival.nome)} fazer a última acusação.</p><div class="estica"></div>`;
+    if (V.final) return `${topo('Acusação enviada')}<div class="estica"></div><p class="dica">Esperando ${esc(V.rival.nome)} fazer a última acusação.</p><div class="estica"></div>${bt('Sair e voltar depois', 'abrir', 'sair')}`;
     return `${topo('Amanheceu', null, redondo(I.menu, 'opcoes', 'Opções'))}<p class="dica">Faça sua última acusação. Ganha quem acertar mais itens.</p>${bt('Abrir o caderno', 'abrir', 'caderno')}${formAcusar('Enviar acusação')}`;
   },
   fim() {
@@ -137,9 +161,9 @@ function telaArmar() {
   if (passo === 6) c = `<p class="dica">O papel revela o motivo e foi rasgado em dois. Esconda cada metade em um lugar.</p>${planta('papel', l => ({ cl: R.papeis.includes(l) ? 'aqui' : 'livre', selo: R.papeis.includes(l) ? 'Papel' : '' }))}`;
   if (passo === 7) { const pode = M.mentirasPossiveis(R.roteiro, R.minuto); c = `<p class="dica">Às ${RELOGIO(R.minuto)}, ${nome} estava ${LUGAR[R.roteiro[R.minuto - 1]][1]}. Onde vai dizer que estava?</p>${planta('mentira', l => ({ cl: R.mentira === l ? 'aqui' : pode.includes(l) ? 'livre' : 'off', selo: R.mentira === l ? 'Mentira' : R.roteiro[R.minuto - 1] === l ? 'Crime' : '' }))}`; }
   if (passo === 8) c = `${resumo(R)}<p class="dica">Depois de confirmar, o crime não muda mais.</p>${bt('Refazer do começo', 'refazer')}`;
-  return `${topo(PASSOS[passo].replace('@', nome), passo ? 'passoVolta' : null, redondo(I.menu, 'opcoes', 'Opções'))}<p class="passo" style="margin:0 0 6px">Passo ${passo + 1} de ${PASSOS.length}</p><div>${c}</div><div class="estica"></div>${bt(passo === 8 ? 'Confirmar o crime' : 'Continuar', 'passoVai', '', 'fixo ' + (pronto[passo]() ? 'forte' : 'off'))}`;
+  return `${topo(PASSOS[passo].replace('@', nome), passo ? 'passoVolta' : null, redondo(I.menu, 'opcoes', 'Opções'))}<div class="linhaPasso"><p class="passo">Passo ${passo + 1} de ${PASSOS.length}</p>${pilula}</div><div>${c}</div><div class="estica"></div>${bt(passo === 8 ? 'Confirmar o crime' : 'Continuar', 'passoVai', '', 'fixo ' + (pronto[passo]() ? 'forte' : 'off'))}`;
 }
-const guardaR = () => gravar('rascunho', { c: V.codigo, R, passo });
+const guardaR = () => gravar('rascunho.' + V.codigo, { R, passo });
 
 // ---------- investigação ----------
 const tenta = a => M.bloqueio(V, a);
@@ -161,14 +185,14 @@ function contar(a) {                            // frase de cada pista
 const cabeca = a => a.tipo === 'interrogar' ? PESSOA[a.quem][0] : { andar: LUGAR[a.lugar][0], vasculhar: 'Você vasculhou', escutar: 'Você escutou' }[a.tipo];
 function telaInvestigar() {
   const aqui = V.agora[V.pos], u = V.acusacoes[V.acusacoes.length - 1], agoraAcusou = u && u.rodada === V.rodada;
-  cenario.fundo(V.pos, aqui); som.ambiente(V.pos); som.tema(.22);
+  cenario.fundo(V.pos, aqui); som.ambiente(V.pos); som.tema(.16);
   const rv = V.rival, sit = rede.treino() ? 'Treino' : rv.confirmou ? `${esc(rv.nome)} já fechou` : `${esc(rv.nome)} investiga`;
   const ult = fala || (V.confirmou ? null : V.acoes.filter(a => a.rodada === V.rodada).pop());
   const cartao = V.confirmou ? `<div class="fala"><b>${agoraAcusou ? (u.certo ? 'Você acertou tudo.' : 'Algo nessa acusação está errado.') : 'Rodada fechada.'}</b>${agoraAcusou && !u.certo && V.acusacoes.length < M.MAX_ACUSACOES ? 'Você ainda tem 1 chance. ' : ''}Espere ${esc(rv.nome)} terminar.</div>`
     : ult ? `<div class="fala">${ult.r && ult.r.arma ? `<img src="${src('arma-' + ult.r.arma)}" decoding="sync" alt="">` : ''}<b>${cabeca(ult)}</b>${contar(ult)}</div>` : `<div class="fala"><b>${PESSOA[aqui][0]} está aqui.</b>${PESSOA[aqui][1]}.</div>`;
   const ac = (tipo, nome, extra = {}) => { const a = { tipo, ...extra }, b = tipo === 'andar' ? (V.confirmou || V.fichas < 1 ? 'x' : '') : tenta(a); return bt(`${nome}${pontos(M.CUSTO[tipo])}`, 'acao', tipo, b ? 'off' : ''); };
   return `<div class="barra"><div class="hora serifa">${HORA(V.rodada)}</div><div class="meio">Rodada ${V.rodada} de ${M.RODADAS}<br>${sit}</div><div class="tempo" aria-label="${V.fichas} fichas">${[1, 2, 3].map(k => `<i class="${k <= V.fichas ? 'tem' : ''}"></i>`).join('')}</div>${redondo(I.menu, 'opcoes', 'Opções')}</div>
-    <div class="onde serifa">${LUGAR[V.pos][0]}</div><div class="estica"></div>${cartao}
+    <div class="onde"><span class="serifa">${LUGAR[V.pos][0]}</span>${pilula}</div><div class="estica"></div>${cartao}
     <div class="acoes">${ac('andar', 'Andar')}${ac('vasculhar', 'Vasculhar')}${ac('escutar', 'Escutar')}${ac('interrogar', 'Interrogar', { quem: aqui, minuto: livreMinuto(aqui) })}</div>
     <div class="trio">${bt('Caderno', 'abrir', 'caderno')}${bt('Acusar', 'abrir', 'acusar', porqueNaoAcusa() ? 'off' : '')}${bt('Fechar rodada', 'fechar', '', V.confirmou ? 'off' : V.fichas === 0 ? 'forte' : '')}</div>`;
 }
@@ -185,11 +209,12 @@ const P = {
     return `${topo(`Interrogar ${PESSOA[q][0]}`, null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">Onde você estava às...</p><div>${[1, 2, 3, 4, 5, 6, 7].map(m => bt(RELOGIO(m), 'perguntar', m, tenta({ tipo: 'interrogar', quem: q, minuto: m }) ? 'off' : '')).join('')}</div>`;
   },
   acusar: () => `${topo('Acusar', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">A acusação usa a rodada inteira. ${V.acusacoes.length ? 'Esta é sua última chance.' : 'Você tem 2 chances.'}</p>${formAcusar('Acusar')}`,
-  opcoes: () => `${topo('Opções', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}${bt(som.ligado ? 'Desligar o som' : 'Ligar o som', 'som')}${bt('Como jogar', 'regras')}${V && V.meuCrime && !rede.treino() ? bt('Ver o crime que armei', 'abrir', 'meu') : ''}${bt('Sair e continuar depois', 'menu')}${bt('Desistir da partida', 'abrir', 'desistir', 'liso')}`,
+  opcoes: () => `${topo('Opções', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}${bt(som.ligado ? 'Desligar o som' : 'Ligar o som', 'som')}${bt('Como jogar', 'regras')}${V && V.meuCrime && !rede.treino() ? bt('Ver o crime que armei', 'abrir', 'meu') : ''}${bt('Sair e voltar depois', 'abrir', 'sair')}${bt('Desistir da partida', 'abrir', 'desistir', 'liso')}`,
+  sair: () => `${topo('Sair da partida?', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">Ela fica guardada de onde você parou${V.fase === 'investigar' ? `, na rodada ${V.rodada}` : ''}. Para voltar, abra O Apagão da Meia-Noite e toque em Continuar.</p>${bt('Continuar jogando', 'fecharPainel', '', 'forte')}${bt('Escolher outro jogo', 'sair')}${bt('Menu do Apagão', 'menu')}`,
   meu: () => `${topo('O crime que você armou', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}${resumo(V.meuCrime)}`,
   desistir: () => `${topo('Desistir da partida?', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">${rede.treino() ? 'O treino termina e a solução aparece.' : `${esc(V.rival ? V.rival.nome : 'Seu rival')} vence esta partida.`}</p>${bt('Continuar jogando', 'fecharPainel', '', 'forte')}${bt('Desistir', 'desistir')}`,
   caderno() {
-    const abas = [['pistas', 'Pistas'], ['quadro', 'Quadro'], ['marcas', 'Suspeitas']];
+    const abas = [['pistas', 'Pistas'], ['quadro', 'Quadro'], ['marcas', 'Suspeitas'], ['notas', 'Anotar']];
     return `${topo('Caderno', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<div class="abas">${abas.map(([k, n]) => `<button class="${aba === k ? 'sim' : ''}" data-f="aba" data-x="${k}">${n}</button>`).join('')}</div>${C[aba]()}`;
   },
 };
@@ -208,10 +233,16 @@ const C = {
     const ms = [1, 2, 3, 4, 5, 6, 7], cab = `<tr><th></th>${ms.map(m => `<th class="${m === crime ? 'crime' : ''}">${RELOGIO(m)}</th>`).join('')}</tr>`;
     return `<div class="quadro"><table>${cab}<tr><th><b>Culpado</b></th>${ms.map(m => `<td class="${m === crime ? 'crime' : ''}">${passou[m] ? `<b>${CURTO[passou[m]]}</b>` : ''}</td>`).join('')}</tr>${M.SUSPEITOS.map(s => `<tr><th>${PESSOA[s][0]}</th>${ms.map(m => { const d = dep[s + m], w = visto[s + m]; return `<td class="${m === crime ? 'crime' : ''}">${d ? CURTO[d] : ''}${d && w ? '<br>' : ''}${w && w[0] !== d ? `<i>${CURTO[w[0]]}, diz ${PESSOA[w[1]][0]}</i>` : ''}</td>`; }).join('')}</tr>`).join('')}</table></div><p class="dica">A primeira linha mostra por onde o culpado passou. As outras mostram o que cada um contou.</p>`;
   },
+  notas: () => `<p class="dica">Escreva o que quiser. Só você vê, e fica guardado nesta partida.</p><textarea id="notas" maxlength="4000" placeholder="Exemplo: Ícaro disse que estava na adega, mas ninguém viu.">${esc(notas)}</textarea><p class="dica">Nas outras páginas: <b>Pistas</b> guarda tudo o que você descobriu, <b>Quadro</b> mostra quem estava onde e <b>Suspeitas</b> serve para riscar quem você descartou.</p>`,
   marcas: () => `<p class="dica">Toque uma vez para riscar, duas para destacar.</p>${['culpado', 'arma', 'motivo', 'lugar'].map(k => `<h3>${{ culpado: 'Suspeitos', arma: 'Armas', motivo: 'Motivos', lugar: 'Lugares' }[k]}</h3>${grade(k, 'marcar', id => marcas[k + ':' + id] || '')}`).join('')}`,
 };
 function abrir(nome) { painel = nome; desenhaPainel(true); }
-function desenhaPainel(doTopo) { const p = $('painel'), y = p.scrollTop; p.classList.toggle('oculto', !painel); p.innerHTML = painel ? P[painel]() : ''; p.scrollTop = doTopo ? 0 : y; }
+function desenhaPainel(doTopo) { const p = $('painel'), y = p.scrollTop; p.classList.toggle('oculto', !painel); p.innerHTML = painel ? P[painel]() : ''; p.scrollTop = doTopo ? 0 : y; volumes(); }
+// na leitura o fundo quase some; com painel aberto ele abaixa
+function volumes() {
+  som.leitura(tela === 'regras' ? .05 : ['caderno', 'meu'].includes(painel) ? .12 : painel ? .35 : { nomes: .4, novo: .4, entrar: .4, armar: .55 }[tela] || 1);
+  cenario.tempo(painel || tela === 'regras' ? 'calma' : tela === 'menu' ? 'capa' : FORA.includes(tela) || tela === 'fim' ? 'calma' : 'jogo');
+}
 const fecharPainel = () => { painel = null; desenhaPainel(); };
 
 // ---------- ligação com a partida ----------
@@ -220,15 +251,16 @@ function qualTela() {
   if (V.fase === 'armar') return V.meuCrime ? 'esperaCrime' : 'armar';
   return V.fase;
 }
-function desenha() { const t = $('tela'), y = t.scrollTop, igual = t.dataset.t === tela + passo; t.innerHTML = T[tela](); t.dataset.t = tela + passo; t.scrollTop = igual ? y : 0; cenario.capa(['menu', 'regras', 'quem'].includes(tela)); atualizar.livre(); }
+function desenha() { const t = $('tela'), y = t.scrollTop, igual = t.dataset.t === tela + passo; t.innerHTML = T[tela](); t.dataset.t = tela + passo; t.scrollTop = igual ? y : 0; volumes(); prender(); atualizar.livre(); }
 function ir(t) { tela = t; painel = null; desenhaPainel(); desenha(); }
 function chegou(r, manterFala) {
   if (r.versao === versao && !r.visao) return;
   const antes = V; versao = r.versao; if (!r.visao) return; V = r.visao;
-  if (!antes || antes.codigo !== V.codigo) { marcas = ler('marcas', {}); if (marcas.c !== V.codigo) marcas = { c: V.codigo }; acus = {}; fala = null; }
+  if (!antes || antes.codigo !== V.codigo) { marcas = ler('marcas.' + V.codigo, {}); notas = ler('notas.' + V.codigo, ''); acus = {}; fala = null; }
+  rede.anotar({ rival: V.rival ? V.rival.nome : '', rodada: V.rodada, fase: V.fase });
   if (!manterFala && antes && antes.rodada !== V.rodada) fala = null;
   const t = qualTela();
-  if (t === 'armar' && !R) { const g = ler('rascunho', null); if (g && g.c === V.codigo) { R = g.R; passo = g.passo; } else { R = novoRascunho(); passo = 0; } }
+  if (t === 'armar' && !R) { const g = ler('rascunho.' + V.codigo, null); if (g) { R = g.R; passo = g.passo; } else { R = novoRascunho(); passo = 0; } }
   if (t === 'fim') return acabou(antes);
   const mudou = t !== tela;
   if (antes && antes.fase === 'investigar' && V.fase === 'investigar' && antes.rodada !== V.rodada) { cenario.raio(); avisar(`Rodada ${V.rodada}. São ${HORA(V.rodada)}.`); }
@@ -237,8 +269,9 @@ function chegou(r, manterFala) {
 }
 function acabou(antes) {
   const nova = !antes || antes.fase !== 'fim'; if (!nova) return ir('fim');
-  if (!rede.treino() && V.rival && ler('contada', '') !== V.codigo) {
-    const k = V.rival.nome.toLowerCase(), p = ler('placar', {}), l = p[k] || [0, 0]; if (V.fim.vencedor >= 0) l[V.fim.vencedor === V.eu ? 0 : 1]++; p[k] = l; gravar('placar', p); gravar('contada', V.codigo);
+  const contadas = [].concat(ler('contada', []));
+  if (!rede.treino() && V.rival && !contadas.includes(V.codigo)) {
+    const k = V.rival.nome.toLowerCase(), p = ler('placar', {}), l = p[k] || [0, 0]; if (V.fim.vencedor >= 0) l[V.fim.vencedor === V.eu ? 0 : 1]++; p[k] = l; gravar('placar', p); gravar('contada', [V.codigo, ...contadas].slice(0, 30));
   }
   if (!V.rival || V.fim.como === 'desistiu') return ir('fim');
   verCena();
@@ -255,7 +288,7 @@ const reler = () => rede.jogar('ver', {}).then(chegou).catch(() => {});
 // consulta o servidor só enquanto precisa saber do rival
 let ultima = 0, falhas = 0, desde = 0;
 setInterval(async () => {
-  if (!V || rede.treino() || V.fase === 'fim' || document.hidden || ocupado || ['menu', 'quem', 'regras'].includes(tela)) { desde = Date.now(); return; }
+  if (!V || rede.treino() || V.fase === 'fim' || document.hidden || ocupado || FORA.includes(tela)) { desde = Date.now(); return; }
   const esperando = V.fase === 'esperando' || (V.fase === 'armar' && V.meuCrime) || V.confirmou || V.final;
   if (!esperando) desde = Date.now();
   const cada = falhas ? Math.min(60000, 4000 * 2 ** falhas) : !esperando ? 20000 : Date.now() - desde > 300000 ? 8000 : 2500;
@@ -269,28 +302,47 @@ async function agirNo(a) {
   const r = await pedir(() => rede.jogar('agir', { acao: a }), true); if (!r) return;
   fala = r.resultado; painel = null; desenhaPainel(); desenha();
   if (a.tipo === 'andar') som.passos();
+  if (a.tipo === 'escutar') som.destaque(4);
   if (a.tipo === 'escutar') fala.r.minutos.length ? som.rastro(V.pos) : som.clique();
   if (a.tipo === 'vasculhar') Object.keys(fala.r).length ? som.achou() : som.clique();
   if (a.tipo === 'interrogar') som.clique();
 }
-const lerCampos = () => { if ($('nome')) perfil.nome = $('nome').value; if ($('codigo')) codigo = $('codigo').value.toUpperCase().replace(/[^A-Z]/g, ''); };
+const lerCampos = () => { if ($('nome')) digitado = $('nome').value; if ($('codigo')) codigo = $('codigo').value.toUpperCase().replace(/[^A-Z]/g, ''); };
 
 // ---------- toques ----------
 const F = {
-  menu() { fecharPainel(); ir('menu'); }, souNovo() { gravar('conhece', true); ir('regras'); }, jaJoguei() { gravar('conhece', true); ir('menu'); },
-  regras() { fecharPainel(); ir('regras'); }, voltarRegras() { V && rede.guardada() && V.fase !== 'fim' ? ir(qualTela()) : ir('menu'); },
+  menu() { V = null; versao = 0; R = null; ir('menu'); },
+  regras() { deOnde = FORA.includes(tela) ? 'menu' : 'partida'; ir('regras'); }, voltarRegras() { deOnde === 'partida' && V ? ir(qualTela()) : ir('menu'); },
   sair() { location.href = '../index.html'; }, atualizar() { atualizar.agora(); },
-  quem(x) { modo = x; ir('quem'); },
-  detetive(x) { lerCampos(); perfil.detetive = x.split(':')[1]; som.clique(); desenha(); },
-  async comecar() {
-    lerCampos(); perfil.nome = perfil.nome.replace(/\s+/g, ' ').trim();
-    if (modo === 'entrar' && codigo.length !== 4) return negar('O código tem 4 letras.');
-    if (perfil.nome.length < 2) return negar('Escreva seu nome.');
-    if (!perfil.detetive) return negar('Escolha seu detetive.');
-    gravar('perfil', perfil); V = null; versao = 0; R = null;
-    await pedir(async () => modo === 'criar' ? rede.criar(perfil.nome, perfil.detetive) : modo === 'entrar' ? rede.entrar(codigo, perfil.nome, perfil.detetive) : rede.comecarTreino(perfil.nome, perfil.detetive));
+  // quem é você
+  jaJoguei() { busca = ''; buscarNomes(); ir('nomes'); },
+  souNovo() { escolhido = ''; detetive = ''; digitado = tela === 'nomes' ? busca : ''; ir('novo'); },
+  souEu(nome) { const j = jogadores.find(x => x.nome === nome); if (j && j.detetive) return usarPerfil(nome, j.detetive); escolhido = nome; detetive = ''; ir('novo'); },
+  detetive(x) { lerCampos(); detetive = x.split(':')[1]; som.clique(); desenha(); },
+  async guardarPerfil() {
+    lerCampos(); const nome = escolhido || digitado.replace(/\s+/g, ' ').trim(), novo = !escolhido;
+    if (nome.length < 2) return negar('Escreva seu nome.');
+    if (novo && jogadores.some(j => semAcento(j.nome) === semAcento(nome))) return negar('Esse nome já existe. Se é você, volte e toque em Já joguei. Se não é, ponha o sobrenome.');
+    if (!detetive) return negar('Escolha seu detetive.');
+    if (ocupado) return; ocupado = true;
+    const r = await rede.cadastrar(nome, detetive, novo).catch(() => null); ocupado = false;      // sem internet segue só neste aparelho
+    if (r && r.resultado === 'existe') { buscarNomes(); return negar('Esse nome já existe. Se é você, volte e toque em Já joguei. Se não é, ponha o sobrenome.'); }
+    usarPerfil(nome, detetive, novo);
   },
-  async retomar() { V = null; versao = 0; R = null; await pedir(() => rede.jogar('ver', {})); if (!V && !semRede) { /* a frase do erro já apareceu */ } },
+  // partidas
+  comCodigo() { codigo = ''; convite = false; ir('entrar'); },
+  async nova(x) {
+    lerCampos();
+    if (x === 'entrar' && codigo.length !== 4) return negar('O código tem 4 letras.');
+    if (x === 'treino' && rede.guardadas().some(g => g.treino) && Date.now() - trocaTreino > 6000) { trocaTreino = Date.now(); return negar('Você tem um treino guardado. Toque de novo para apagar e começar outro.'); }
+    V = null; versao = 0; R = null; convite = false; trocaTreino = 0;
+    await pedir(async () => x === 'criar' ? rede.criar(perfil.nome, perfil.detetive) : x === 'entrar' ? rede.entrar(codigo, perfil.nome, perfil.detetive) : rede.comecarTreino(perfil.nome, perfil.detetive));
+    if (!V && tela === 'fim') ir('menu');
+  },
+  async retomar(c) {
+    V = null; versao = 0; R = null; if (!rede.abrir(c)) return desenha();
+    ocupado = false; try { chegou(await rede.jogar('ver', {})); } catch (e) { negar(e.message); if (e.regra && /Não achei/.test(e.message)) { rede.esquecer(c); desenha(); } }
+  },
   async mandar() {
     const url = location.origin + location.pathname.replace(/index\.html$/, '') + '?sala=' + V.codigo, text = `Vem jogar O Apagão da Meia-Noite comigo. Código: ${V.codigo}`;
     try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(text + '\n' + url); avisar('Link copiado.'); } } catch (e) { if (e.name !== 'AbortError') avisar(`Passe o código ${V.codigo} para seu rival.`); }
@@ -319,7 +371,7 @@ const F = {
     if (!pronto[passo]()) return negar(passo === 3 && R.roteiro.length === 7 ? 'Mude o roteiro para sobrar hora para o crime.' : FALTA[passo]);
     $('aviso').classList.remove('viva'); if (passo < 8) { passo++; guardaR(); return desenha(); }
     const f = M.conferirCrime(R); if (f) return negar(f);
-    if (await pedir(() => rede.jogar('armar', { crime: R }))) { localStorage.removeItem('apagao.rascunho'); R = null; }
+    if (await pedir(() => rede.jogar('armar', { crime: R }))) { localStorage.removeItem('apagao.rascunho.' + V.codigo); R = null; }
   },
   // investigar
   acao(t) {
@@ -336,7 +388,7 @@ const F = {
   },
   abrir(x) { if (x === 'acusar') { const b = porqueNaoAcusa(); if (b) return negar(b); } abrir(x); }, opcoes() { abrir('opcoes'); }, fecharPainel,
   aba(x) { aba = x; desenhaPainel(true); },
-  marcar(x) { marcas[x] = { undefined: 'nao', nao: 'talvez', talvez: undefined }[marcas[x]]; gravar('marcas', marcas); som.clique(); desenhaPainel(); },
+  marcar(x) { marcas[x] = { undefined: 'nao', nao: 'talvez', talvez: undefined }[marcas[x]]; gravar('marcas.' + V.codigo, marcas); som.clique(); desenhaPainel(); },
   acusa(x) { const [k, id] = x.split(':'); acus[k] = id; som.clique(); painel ? desenhaPainel() : desenha(); },
   async enviarAcusacao() {
     if (!['culpado', 'arma', 'motivo', 'lugar'].every(k => acus[k])) return negar('Complete a acusação: quem, com quê, por quê e onde.');
@@ -344,13 +396,35 @@ const F = {
     acus = {}; fecharPainel(); if (era === 'investigar' && V.fase !== 'fim') { r.resultado.certo ? som.achou() : som.negado(); if (!r.resultado.certo) avisar('Algo nessa acusação está errado.', 4500); }
   },
   async desistir() { fecharPainel(); await pedir(() => rede.jogar('desistir')); },
-  som() { som.alternar(); desenhaPainel(); }, cena: verCena,
-  outra() { const t = rede.treino(); rede.esquecer(); V = null; modo = t ? 'treino' : 'criar'; ir('quem'); }, encerrar() { rede.esquecer(); V = null; ir('menu'); },
+  som() { som.alternar(); painel ? desenhaPainel() : desenha(); }, cena: verCena,
+  outra() { const t = rede.treino(); rede.esquecer(V.codigo); F.nova(t ? 'treino' : 'criar'); }, encerrar() { rede.esquecer(V.codigo); F.menu(); },
   descobrir() { $('cobre').classList.add('oculto'); som.calar(false); },
 };
-let fechaCerto = 0;
+let fechaCerto = 0, trocaTreino = 0;
+function usarPerfil(nome, d, novo) {
+  perfil = { nome, detetive: d }; gravar('perfil', perfil); busca = '';
+  jogadores = [{ nome, detetive: d }, ...jogadores.filter(j => semAcento(j.nome) !== semAcento(nome))]; gravar('jogadores', jogadores);
+  if (convite) return ir('entrar'); if (novo) { deOnde = 'menu'; return ir('regras'); } ir('menu');
+}
+let nomesEm = 0;
+async function buscarNomes() {
+  if (buscandoNomes || Date.now() - nomesEm < 60000) return; buscandoNomes = true;
+  try { const l = await rede.nomes(); nomesEm = Date.now(); const daqui = jogadores.filter(j => !l.some(x => semAcento(x.nome) === semAcento(j.nome))); jogadores = [...l, ...daqui]; gravar('jogadores', jogadores); } catch (e) {}
+  buscandoNomes = false; if (tela === 'nomes') desenha();
+}
+// botão Voltar do celular: no meio da partida pergunta antes de sair, nas outras telas volta uma
+let preso = false;
+function prender() { if (!preso && tela !== 'menu') { preso = true; history.pushState({ apagao: 1 }, ''); } }
+window.addEventListener('popstate', () => {
+  preso = false; if (tela === 'menu') return history.back();
+  if (tela === 'regras') F.voltarRegras(); else if (FORA.includes(tela)) ir('menu'); else if (tela === 'fim') F.encerrar(); else if (painel) fecharPainel(); else abrir('sair');
+  prender();
+});
 document.addEventListener('click', e => { som.acordar(); const b = e.target.closest('[data-f]'); if (b && F[b.dataset.f]) F[b.dataset.f](b.dataset.x || ''); });
-document.addEventListener('input', e => { if (e.target.id === 'codigo') e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+document.addEventListener('input', e => {
+  if (e.target.id === 'notas') { notas = e.target.value; gravar('notas.' + V.codigo, notas); }
+  if (e.target.id === 'busca') { busca = e.target.value; const l = e.target.selectionStart; desenha(); $('busca').focus(); $('busca').setSelectionRange(l, l); }
+  if (e.target.id === 'codigo') e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { som.calar(true); if (V && ['armar', 'investigar', 'final', 'esperaCrime'].includes(tela)) $('cobre').classList.remove('oculto'); }
   else if ($('cobre').classList.contains('oculto')) som.calar(false);
@@ -364,7 +438,7 @@ setTimeout(() => { if (som.ligado && !som.tocando()) document.body.classList.add
 atualizar.iniciar(() => ['menu', 'regras'].includes(tela), avisar);
 const sala = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 if (sala) {
-  history.replaceState(null, '', location.pathname); const g = rede.guardada();
-  if (g && g.codigo === sala) { tela = 'menu'; desenha(); F.retomar(); } else { gravar('conhece', true); modo = 'entrar'; codigo = sala; ir('quem'); }
+  history.replaceState(null, '', location.pathname);
+  if (rede.guardadas().some(g => g.codigo === sala)) { desenha(); F.retomar(sala); } else { codigo = sala; convite = true; ir(temPerfil() ? 'entrar' : 'menu'); }
 } else desenha();
 M.SUSPEITOS.forEach(x => { const i = new Image(); i.src = `img/pessoa-${x}.webp`; seguras.push(i); });

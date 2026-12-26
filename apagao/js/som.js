@@ -1,8 +1,9 @@
 // Som de cada ambiente, música e efeitos. Tudo passa por um volume geral.
-let ctx = null, geral = null, atual = null, musica = null; const guardado = {};
+let ctx = null, geral = null, fundo = null, nivel = 1, atual = null, musica = null; const guardado = {};
 export let ligado = localStorage.getItem('apagao.som') !== '0';
 export function acordar() {
-  if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); geral = ctx.createGain(); geral.gain.value = ligado ? 1 : 0; const teto = ctx.createDynamicsCompressor(); teto.threshold.value = -8; teto.ratio.value = 12; teto.attack.value = .003; geral.connect(teto); teto.connect(ctx.destination); }   // o teto impede o trovão de estourar por cima da chuva
+  if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); geral = ctx.createGain(); geral.gain.value = ligado ? 1 : 0; const teto = ctx.createDynamicsCompressor(); teto.threshold.value = -8; teto.ratio.value = 12; teto.attack.value = .003; geral.connect(teto); teto.connect(ctx.destination);
+    fundo = ctx.createGain(); fundo.gain.value = nivel; fundo.connect(geral); }   // o teto impede o trovão de estourar por cima da chuva
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
 export const tocando = () => !!ctx && ctx.state === 'running';
@@ -16,16 +17,23 @@ async function pega(nome) {
 }
 async function toca(nome, vol, repete, tom = 1) {
   const b = await pega(nome); if (!b) return null;
-  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = !!repete; s.playbackRate.value = tom; s.connect(g); g.connect(geral);
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = !!repete; s.playbackRate.value = tom; s.connect(g); g.connect(repete ? fundo : geral);
   if (repete) { g.gain.value = 0; g.gain.setTargetAtTime(vol, ctx.currentTime, .6); } else g.gain.value = vol;
   s.start(); return { s, g };
 }
-const solta = x => { if (!x) return; x.g.gain.setTargetAtTime(0, ctx.currentTime, .4); x.s.stop(ctx.currentTime + 2.5); };
+const solta = x => { if (!x) return; x.g.gain.cancelScheduledValues(ctx.currentTime); x.g.gain.setTargetAtTime(0, ctx.currentTime, .4); x.s.stop(ctx.currentTime + 2.5); };
+// cada som de fundo chega mais alto, dá o clima e baixa sozinho para este volume (acertado pela altura de cada gravação)
+const FICA = { chuva: .17, sala: .48, cozinha: .8, adega: .25, estufa: .55, relogios: .65, revelacao: .24, garagem: .4, sotao: .2 };
+// volume de todo o fundo (ambiente e música): baixa na leitura
+export function leitura(n) { if (n === nivel) return; nivel = n; if (ctx) { fundo.gain.cancelScheduledValues(ctx.currentTime); fundo.gain.setTargetAtTime(n, ctx.currentTime, .5); } }
+// o fundo abre espaço por alguns segundos para o som que o jogador precisa ouvir
+export function destaque(seg) { if (!ctx) return; const t = ctx.currentTime, g = fundo.gain; g.cancelScheduledValues(t); g.setTargetAtTime(nivel * .2, t, .1); g.setTargetAtTime(nivel, t + seg, .6); }
 let pedido = 0;
-export async function ambiente(nome) {
+export async function ambiente(nome, abertura) {
   if (!ctx || (atual && atual.nome === nome)) return;
   const n = ++pedido; solta(atual && atual.no); atual = { nome, no: null };
-  if (nome) { const no = await toca(nome, 1, true); if (n !== pedido) solta(no); else atual.no = no; }
+  if (nome) { const fica = FICA[nome] || .4, no = await toca(nome, abertura ? 1 : Math.min(1, fica * 2), true); if (n !== pedido) return solta(no);
+    atual.no = no; if (no) no.g.gain.setTargetAtTime(fica, ctx.currentTime + (abertura ? 4.5 : 2.5), 1.2); }
 }
 export async function tema(vol) {
   if (!ctx) return;

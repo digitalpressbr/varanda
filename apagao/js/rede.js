@@ -2,11 +2,16 @@
 import * as M from './motor.js';
 const URL_ = 'https://hadbqjgfqfokutltiqra.supabase.co/functions/v1/apagao';
 const CHAVE_PUB = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhhZGJxamdmcWZva3V0bHRpcXJhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk0NTQyMTMsImV4cCI6MjEwNTAzMDIxM30.LnEtw-GTzmjioatG0O1VVztxkhVs8szXCgpJFt1ef0w';
-const G = 'apagao.partida';
-export const guardada = () => { try { return JSON.parse(localStorage.getItem(G)); } catch (e) { return null; } };
-export const esquecer = () => localStorage.removeItem(G);
-let p = guardada();                    // { codigo, chave, treino, estado }
-const salvar = () => localStorage.setItem(G, JSON.stringify(p));
+const G = 'apagao.partidas';
+// partidas guardadas neste aparelho, a mais recente primeiro: { codigo, chave, treino, estado, info, quando }
+export const guardadas = () => { try { return JSON.parse(localStorage.getItem(G)) || []; } catch (e) { return []; } };
+const gravar = l => localStorage.setItem(G, JSON.stringify(l.slice(0, 8)));
+try { const velha = JSON.parse(localStorage.getItem('apagao.partida')); if (velha && velha.codigo) gravar([velha, ...guardadas().filter(x => x.codigo !== velha.codigo)]); localStorage.removeItem('apagao.partida'); } catch (e) {}   // formato da 1ª versão
+let p = null;                          // a que está aberta
+const salvar = () => { p.quando = Date.now(); gravar([p, ...guardadas().filter(x => x.codigo !== p.codigo)]); };
+export const abrir = codigo => { p = guardadas().find(x => x.codigo === codigo) || null; return p; };
+export const anotar = info => { if (p) { p.info = info; salvar(); } };
+export const esquecer = codigo => { gravar(guardadas().filter(x => x.codigo !== codigo)); ['marcas', 'rascunho', 'notas'].forEach(k => localStorage.removeItem(`apagao.${k}.${codigo}`)); if (p && p.codigo === codigo) p = null; };
 export const treino = () => !!(p && p.treino);
 
 async function servidor(corpo) {
@@ -21,16 +26,15 @@ async function servidor(corpo) {
 }
 export async function criar(nome, detetive) { const r = await servidor({ op: 'criar', nome, detetive }); p = { codigo: r.codigo, chave: r.chave }; salvar(); return r; }
 export async function entrar(codigo, nome, detetive) {
-  const antes = p && p.codigo === codigo ? p.chave : undefined;
+  const minha = guardadas().find(x => x.codigo === codigo), antes = minha ? minha.chave : undefined;
   const r = await servidor({ op: 'entrar', codigo, nome, detetive, chave: antes }); p = { codigo, chave: r.chave || antes }; salvar(); return r;
 }
 export function comecarTreino(nome, detetive) {
   const e = M.criarPartida('SOLO', nome, detetive); M.entrar(e, 'Casarão', detetive === 'aurora' ? 'tobias' : 'aurora');
-  M.armar(e, 0, M.sortearCrime()); M.armar(e, 1, M.sortearCrime()); p = { codigo: 'SOLO', treino: true, estado: e, versao: 1 }; salvar();
+  M.armar(e, 0, M.sortearCrime()); M.armar(e, 1, M.sortearCrime()); esquecer('SOLO'); p = { codigo: 'SOLO', treino: true, estado: e, versao: 1 }; salvar();
   return { versao: 1, visao: M.visao(e, 0) };
 }
 export async function jogar(op, dados = {}) {
-  p = p || guardada();
   if (!p.treino) return servidor({ op, codigo: p.codigo, chave: p.chave, ...dados });
   const e = p.estado; let resultado = null;
   if (op === 'agir') resultado = M.agir(e, 0, dados.acao);
@@ -44,3 +48,6 @@ export async function jogar(op, dados = {}) {
   }
   p.versao++; salvar(); return { versao: p.versao, resultado, visao: M.visao(e, 0) };
 }
+// jogadores: a lista vem do servidor e fica guardada para quando faltar internet
+export const nomes = () => servidor({ op: 'nomes' }).then(r => r.nomes || []);
+export const cadastrar = (nome, detetive, novo) => servidor({ op: 'cadastrar', nome, detetive, novo });

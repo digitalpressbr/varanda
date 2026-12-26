@@ -149,7 +149,7 @@ export function sortearCrime(rng = Math.random) {
 
 // ---------- partida ----------
 const novoJogador = (nome, detetive) => ({ nome, detetive, caso: null, pos: 'sala', fichas: 0, gastas: 0, acoes: [], acusacoes: [], confirmou: false, final: null, certo: 0 });
-function lerNome(n) { n = String(n || '').replace(/\s+/g, ' ').trim().slice(0, 14); if (n.length < 2) throw erro('Escreva seu nome.'); return n; }
+function lerNome(n) { n = String(n || '').replace(/\s+/g, ' ').trim().slice(0, 20); if (n.length < 2) throw erro('Escreva seu nome.'); return n; }
 const lerDetetive = d => { if (!DETETIVES.includes(d)) throw erro('Escolha seu detetive.'); return d; };
 
 export function criarPartida(codigo, nome, detetive) {

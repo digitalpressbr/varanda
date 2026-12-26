@@ -29,9 +29,9 @@ export function chuva(tela, ativa) {                        // desenha até ativ
 }
 let rodando = false;
 function quadro() { if (rodando) return; rodando = true; chuva($('chuva'), () => chovendo || (rodando = false)); }
-// na capa a tempestade está em cima da casa: raio logo ao abrir e outro a cada 9 a 17 segundos; dentro da casa ela fica longe
-let naCapa = false, tRaio = 0;
-function tempestade() { clearTimeout(tRaio); tRaio = setTimeout(() => { if (!document.hidden) naCapa ? raio(true, Math.random() < .45) : raio(); tempestade(); }, naCapa ? 9000 + Math.random() * 8000 : 22000 + Math.random() * 30000); }
-export function capa(sim) { if (sim === naCapa) return; naCapa = sim; tempestade(); }
-export function abertura() { setTimeout(() => { if (naCapa && !document.hidden) { raio(true, true); tempestade(); } }, 900); }
-tempestade();
+// trovão de vez em quando: na capa e dentro do casarão. Na leitura (calma) não cai nenhum
+let clima = 'calma', tRaio = 0;
+const ESPERA = { capa: [26000, 24000], jogo: [50000, 50000] };
+function tempestade() { clearTimeout(tRaio); const e = ESPERA[clima]; if (e) tRaio = setTimeout(() => { if (!document.hidden) raio(false, false); tempestade(); }, e[0] + Math.random() * e[1]); }
+export function tempo(c) { if (c === clima) return; clima = c; tempestade(); }
+export function abertura() { setTimeout(() => { if (clima === 'capa' && !document.hidden) { raio(true, true); tempestade(); } }, 900); }
