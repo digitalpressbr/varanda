@@ -1,9 +1,10 @@
-// Amostra da Sala: vista de cima, giro de 360 graus, pistas escondidas e alfinetes. Ainda não está ligada à partida.
+// Sala: vista de cima, giro de 360 graus, pistas escondidas e alfinetes. Aberta sozinha ou pelo menu, tem 3 pistas de exemplo; aberta na partida, só a vista e os alfinetes.
 import * as som from './som.js';
 import { abrirComodo, distancia, naPlanta, pontoPlanta } from './comodo.js';
 const $ = id => document.getElementById(id), G = Math.PI / 180, limpo = t => t.replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
 const M = { sala: [8, 6, 3.1], olho: [4, 2.95, 1.5], altura: 13.6, lente: 50, sensor: 36 };
-const PISTAS = [
+const url = new URLSearchParams(location.search), DENTRO = url.has('dentro'), PARTIDA = (url.get('partida') || '').replace(/[^A-Z0-9]/gi, ''), COFRE = PARTIDA ? 'apagao.alfinetes.' + PARTIDA : 'apagao.amostra';
+const PISTAS = PARTIDA ? [] : [
   { id: 'relogio', nome: 'Relógio de bolso', texto: 'Parou no meio do apagão. Alguém o deixou cair na pressa.', img: 'img/pista-relogio.webp', lon: 50.4, lat: -20.4, tam: 3.6, topo: 1.7, sombra: 'rgba(16,9,8,.5)', chao: .42, p3: [6.1, 4.75, .5] },
   { id: 'estatueta', nome: 'Estatueta de bronze', texto: 'Tem uma mancha escura na base. Pode ser a arma do crime.', img: 'img/pista-estatueta.webp', lon: -150.2, lat: -7.3, tam: 3, topo: 2.6, sombra: 'rgba(20,11,6,.42)', p3: [2.4, .2, 1.1] },
   { id: 'papel', nome: 'Papel rasgado', texto: 'É metade de uma carta. Dá para ler só um pedaço: uma dívida antiga.', img: 'img/pista-papel.webp', lon: -83.6, lat: -25.4, tam: 5.4, topo: 1.1, achata: .62, sombra: 'rgba(18,10,6,.55)', p3: [.77, 3.27, 0] }];
@@ -11,8 +12,8 @@ const MOVEIS = [['Sofá', 4, 24, -91, -16], ['Estante', 19, 46, -158, -5], ['TV'
 const C = { foto: 'img/giro-sala.webp', inicio: 1, pistas: PISTAS, tv: { lon: 1.2, lat: -12.9, w: 6.2, h: 4.8 }, janela: { lon: 0, lat: 5, w: 52, h: 22 },
   luzes: [{ tipo: 'abajur', lon: -118, lat: -6, raio: 24, cor: [1, .8, .5] }, { tipo: 'fogo', lon: 90.5, lat: -17, raio: 20, cor: [1, .75, .4] }, { tipo: 'fogo', lon: 90, lat: -30, raio: 16, cor: [1, .7, .35] }, { tipo: 'tv', lon: 1.2, lat: -14, raio: 22, cor: [.6, .85, 1.1] }] };
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-let E = { achadas: [], alfinetes: [] }; try { E = { ...E, ...JSON.parse(localStorage.getItem('apagao.amostra') || '{}') }; } catch (_) {}
-const guarda = () => { try { localStorage.setItem('apagao.amostra', JSON.stringify(E)); } catch (_) {} };
+let E = { achadas: [], alfinetes: [] }; try { E = { ...E, ...JSON.parse(localStorage.getItem(COFRE) || '{}') }; } catch (_) {}
+const guarda = () => { try { localStorage.setItem(COFRE, JSON.stringify(E)); } catch (_) {} };
 let dentro = false, marcando = false, comodo = null, ultima = 0, girou = false, tAviso = 0;
 const avisar = t => { const a = $('aviso'); a.textContent = t; a.classList.add('viva'); clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove('viva'), 2600); };
 const bt = (t, f, cl = '', x = '') => `<button class="bt ${cl}" data-f="${f}" data-x="${x}">${t}</button>`;
@@ -20,10 +21,10 @@ const pista = id => PISTAS.find(p => p.id === id);
 const total = () => E.achadas.length + E.alfinetes.length;
 
 function desenha() {
-  const cab = `<header class="cabeca"><a class="redondo" href="../index.html" aria-label="Voltar aos jogos">${svg('<path d="M15 5l-7 7 7 7"/>')}</a><h1>Sala</h1><button class="redondo" data-f="som" aria-label="${som.ligado ? 'Desligar' : 'Ligar'} o som">${svg('<path d="M4 9.500v5h3.500L12 18V6L7.500 9.500z' + (som.ligado ? 'M15.500 9a4 4 0 010 6M18 6.500a8 8 0 010 11"/>' : 'M16 10l4 4M20 10l-4 4"/>'))}</button></header>`;
-  const achou = E.achadas.length === 3 ? 'Você achou as 3 pistas.' : `Há 3 pistas escondidas. Você achou ${E.achadas.length}.`;
+  const cab = `<header class="cabeca">${DENTRO ? '<button class="redondo" data-f="voltar" aria-label="Voltar ao jogo">' : '<a class="redondo" href="../index.html" aria-label="Voltar aos jogos">'}${svg('<path d="M15 5l-7 7 7 7"/>')}${DENTRO ? '</button>' : '</a>'}<h1>Sala</h1><button${DENTRO ? ' hidden' : ''} class="redondo" data-f="som" aria-label="${som.ligado ? 'Desligar' : 'Ligar'} o som">${svg('<path d="M4 9.500v5h3.500L12 18V6L7.500 9.500z' + (som.ligado ? 'M15.500 9a4 4 0 010 6M18 6.500a8 8 0 010 11"/>' : 'M16 10l4 4M20 10l-4 4"/>'))}</button></header>`;
+  const achou = PARTIDA ? '' : E.achadas.length === 3 ? 'Você achou as 3 pistas.' : `Há 3 pistas escondidas. Você achou ${E.achadas.length}.`;
   $('telas').innerHTML = cab + (dentro
-    ? `<footer class="pe"><p>${marcando ? 'Toque no ponto que você quer marcar.' : girou ? '' : 'Arraste para girar. Toque no que parecer estranho.'}</p><div class="tres">${bt('Ver de cima', 'cima')}${bt(marcando ? 'Cancelar' : 'Marcar', 'marcar', marcando ? 'sim' : '')}${bt(`Caderno (${total()})`, 'caderno', 'forte')}</div></footer>`
+    ? `<footer class="pe"><p>${marcando ? 'Toque no ponto que você quer marcar.' : girou ? '' : PARTIDA ? 'Arraste para girar. Use Marcar para anotar um ponto.' : 'Arraste para girar. Toque no que parecer estranho.'}</p><div class="tres">${bt('Ver de cima', 'cima')}${bt(marcando ? 'Cancelar' : 'Marcar', 'marcar', marcando ? 'sim' : '')}${bt(`${PARTIDA ? 'Marcados' : 'Caderno'} (${total()})`, 'caderno', 'forte')}</div></footer>`
     : `<footer class="pe deCima"><p>${achou} Toque em um móvel para olhar de perto.</p>${bt('Entrar na sala', 'entrar', 'forte')}<div class="marca"><img src="img/digitalpress.png" alt="">Desenvolvido por Digital Press BR</div></footer>`);
   $('cima').classList.toggle('oculto', dentro);
   if (!dentro) $('cima').innerHTML = `<div class="folha"><img src="img/cima-sala.webp" alt="A sala vista de cima">${MOVEIS.map(([n, x, y], k) => `<button class="ponto" style="left:${x}%;top:${y}%" data-f="movel" data-x="${k}"><span>${n}</span></button>`).join('')}${marcas().map(m => { const p = m.pista ? pontoPlanta(m.pista.p3, M) : naPlanta(m.lon, m.lat, M), n = MOVEIS.find(v => Math.abs(v[1] - p.x) < 15 && p.y > v[2] - 3 && p.y < v[2] + 9); if (n) p.y = n[2] - 2.8; return `<button class="alfinete ${m.cl}" style="left:${p.x}%;top:${p.y}%" data-f="${m.f}" data-x="${m.x}" aria-label="${m.rotulo}"><b>${m.sinal}</b></button>`; }).join('')}</div>`;
@@ -44,9 +45,9 @@ const topo = t => `<div class="fecho"><h2>${t}</h2><button class="redondo" data-
 function mostraPista(p, nova) { ficha(`${topo(p.nome)}<img class="prova" src="${p.img}" alt=""><p>${p.texto}</p>${nova ? '<p>Já está no seu caderno.</p>' : ''}${bt(E.achadas.length === 3 && nova ? 'Ver o caderno' : 'Continuar', E.achadas.length === 3 && nova ? 'caderno' : 'fechar', 'forte')}`); }
 function toque(d) {
   if (!$('ficha').classList.contains('oculto')) return fecha();
-  if (marcando) { marcando = false; desenha(); ficha(`${topo('O que você viu aqui?')}<input type="text" id="nota" maxlength="80" placeholder="Escreva sua suspeita" autocomplete="off">${bt('Guardar no caderno', 'guardaAlfinete', 'forte')}`); $('ficha').dataset.d = JSON.stringify(d); $('nota').focus(); return; }
+  if (marcando) { marcando = false; desenha(); ficha(`${topo('O que você viu aqui?')}<input type="text" id="nota" maxlength="80" placeholder="Escreva sua suspeita" autocomplete="off">${bt(PARTIDA ? 'Guardar' : 'Guardar no caderno', 'guardaAlfinete', 'forte')}`); $('ficha').dataset.d = JSON.stringify(d); $('nota').focus(); return; }
   const folga = Math.max(0, 2.2 - 0) / comodo.e.zoom, p = PISTAS.find(p => distancia(d, { lon: p.lon * G, lat: p.lat * G }) < (p.tam * .62 + folga) * G);
-  if (!p) { som.clique(); return avisar('Nada por aqui.'); }
+  if (!p) { if (PARTIDA) return; som.clique(); return avisar('Nada por aqui.'); }
   comodo.olhar(p.lon * G, (p.lat - 6) * G, 2.2); if (E.achadas.includes(p.id)) return mostraPista(p);
   E.achadas.push(p.id); guarda(); ultima = performance.now(); som.achou(); desenha(); setTimeout(() => mostraPista(p, true), 700);
 }
@@ -58,17 +59,18 @@ async function entrar(lon, lat) {
 }
 function trovoada() { setTimeout(() => { if (dentro && !document.hidden) { comodo.raio(); setTimeout(() => som.efeito('trovao', .4), 900); } trovoada(); }, 22000 + Math.random() * 30000); }
 const F = {
+  voltar: () => parent.postMessage('fecharComodo', location.origin),
   som: () => { som.alternar(); desenha(); }, entrar: () => entrar(), cima: () => { dentro = false; marcando = false; fecha(); desenha(); }, fechar: fecha,
   movel: k => entrar(MOVEIS[k][3] * G, MOVEIS[k][4] * G), marcar: () => { marcando = !marcando; desenha(); },
   verPista: id => mostraPista(pista(id)), verAlfinete: k => ficha(`${topo('Alfinete ' + (+k + 1))}<p>${limpo(E.alfinetes[k].nota || 'Sem anotação.')}</p>${dentro ? '' : bt('Ver na sala', 'irAlfinete', 'forte', k)}${bt('Apagar este alfinete', 'apagaAlfinete', 'liso', k)}`),
-  guardaAlfinete: () => { const d = JSON.parse($('ficha').dataset.d); E.alfinetes.push({ lon: d.lon, lat: d.lat, nota: $('nota').value.trim() }); guarda(); fecha(); desenha(); avisar('Marcado no caderno.'); },
+  guardaAlfinete: () => { const d = JSON.parse($('ficha').dataset.d); E.alfinetes.push({ lon: d.lon, lat: d.lat, nota: $('nota').value.trim() }); guarda(); fecha(); desenha(); avisar(PARTIDA ? 'Ponto marcado.' : 'Marcado no caderno.'); },
   apagaAlfinete: k => { E.alfinetes.splice(k, 1); guarda(); fecha(); desenha(); },
   irAlfinete: k => { fecha(); entrar(E.alfinetes[k].lon, E.alfinetes[k].lat); }, irPista: id => { fecha(); entrar(pista(id).lon * G, pista(id).lat * G); },
-  caderno: () => ficha(`${topo('Caderno')}${total() ? `<div class="itens">${E.achadas.map(id => `<button data-f="irPista" data-x="${id}"><img src="${pista(id).img}" alt=""><span><b>${pista(id).nome}</b><br>${pista(id).texto}</span></button>`).join('')}${E.alfinetes.map((a, k) => `<button data-f="irAlfinete" data-x="${k}"><i>${k + 1}</i><span>${limpo(a.nota || 'Sem anotação.')}</span></button>`).join('')}</div>` : '<p>Ainda não há nada anotado. As pistas que você achar entram aqui sozinhas.</p>'}${total() ? bt('Limpar e procurar de novo', 'limpar', 'liso') : ''}${bt('Continuar', 'fechar', 'forte')}`),
+  caderno: () => ficha(`${topo(PARTIDA ? 'Pontos marcados' : 'Caderno')}${total() ? `<div class="itens">${E.achadas.map(id => `<button data-f="irPista" data-x="${id}"><img src="${pista(id).img}" alt=""><span><b>${pista(id).nome}</b><br>${pista(id).texto}</span></button>`).join('')}${E.alfinetes.map((a, k) => `<button data-f="irAlfinete" data-x="${k}"><i>${k + 1}</i><span>${limpo(a.nota || 'Sem anotação.')}</span></button>`).join('')}</div>` : `<p>Ainda não há nada anotado. ${PARTIDA ? 'Toque em Marcar para anotar um ponto da sala.' : 'As pistas que você achar entram aqui sozinhas.'}</p>`}${total() ? bt(PARTIDA ? 'Apagar os alfinetes' : 'Limpar e procurar de novo', 'limpar', 'liso') : ''}${bt('Continuar', 'fechar', 'forte')}`),
   limpar: () => { E = { achadas: [], alfinetes: [] }; guarda(); fecha(); ultima = performance.now(); desenha(); }
 };
 document.addEventListener('click', v => { const b = v.target.closest('[data-f]'); if (b) { if (b.dataset.f !== 'som') som.clique(); F[b.dataset.f](b.dataset.x); } });
-document.addEventListener('pointerup', () => { som.acordar(); som.quandoTocar(() => som.ambiente('sala')); }, { capture: true });
+document.addEventListener('pointerup', () => { som.acordar(); if (!DENTRO) som.quandoTocar(() => som.ambiente('sala')); }, { capture: true });
 document.addEventListener('visibilitychange', () => som.calar(document.hidden));
 document.addEventListener('keydown', v => { if (v.key === 'Enter' && v.target.id === 'nota') F.guardaAlfinete(); else if (v.key === 'Escape') fecha(); else if (dentro && comodo && v.target.id !== 'nota') { const s = { ArrowLeft: [-25, 0], ArrowRight: [25, 0], ArrowUp: [0, 14], ArrowDown: [0, -14] }[v.key]; if (s) comodo.girar(...s); } });
 desenha(); window.__sala = () => ({ comodo, E, PISTAS });

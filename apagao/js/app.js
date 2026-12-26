@@ -73,7 +73,7 @@ const T = {
     if (!temPerfil()) return `${alto}${titulo}<div>${bt('Já joguei', 'jaJoguei', '', 'forte')}${bt('Sou novo', 'souNovo')}</div>${bt('Outros jogos', 'sair', '', 'liso')}${marca}`;
     const l = rede.guardadas();
     return `${alto}${titulo}<div class="menuBts">${l.map((g, k) => bt(`Continuar<small>${esc(descreve(g))}</small>`, 'retomar', g.codigo, k ? '' : 'forte')).join('')}${bt('Criar partida', 'nova', 'criar', l.length ? '' : 'forte')}${bt('Entrar com código', 'comCodigo')}</div>
-      <div class="duplo">${bt('Treinar sozinho', 'nova', 'treino')}${bt('Como jogar', 'regras')}</div><div class="duplo">${bt('Outros jogos', 'sair', '', 'liso')}${bt('Atualizar', 'atualizar', '', 'liso')}</div>
+      <div class="duplo">${bt('Treinar sozinho', 'nova', 'treino')}${bt('Como jogar', 'regras')}</div>${bt('Ver a Sala em 360 graus', 'comodo')}<div class="duplo">${bt('Outros jogos', 'sair', '', 'liso')}${bt('Atualizar', 'atualizar', '', 'liso')}</div>
       <button class="quemsou" data-f="jaJoguei"><img src="${src('rosto-' + perfil.detetive)}" decoding="sync" alt=""><span>Jogando: <b>${esc(perfil.nome)}</b></span><u>Trocar</u></button>${marca}`;
   },
   nomes() {
@@ -192,7 +192,7 @@ function telaInvestigar() {
     : ult ? `<div class="fala">${ult.r && ult.r.arma ? `<img src="${src('arma-' + ult.r.arma)}" decoding="sync" alt="">` : ''}<b>${cabeca(ult)}</b>${contar(ult)}</div>` : `<div class="fala"><b>${PESSOA[aqui][0]} está aqui.</b>${PESSOA[aqui][1]}.</div>`;
   const ac = (tipo, nome, extra = {}) => { const a = { tipo, ...extra }, b = tipo === 'andar' ? (V.confirmou || V.fichas < 1 ? 'x' : '') : tenta(a); return bt(`${nome}${pontos(M.CUSTO[tipo])}`, 'acao', tipo, b ? 'off' : ''); };
   return `<div class="barra"><div class="hora serifa">${HORA(V.rodada)}</div><div class="meio">Rodada ${V.rodada} de ${M.RODADAS}<br>${sit}</div><div class="tempo" aria-label="${V.fichas} fichas">${[1, 2, 3].map(k => `<i class="${k <= V.fichas ? 'tem' : ''}"></i>`).join('')}</div>${redondo(I.menu, 'opcoes', 'Opções')}</div>
-    <div class="onde"><span class="serifa">${LUGAR[V.pos][0]}</span>${pilula}</div><div class="estica"></div>${cartao}
+    <div class="onde"><span class="serifa">${LUGAR[V.pos][0]}</span><div class="pilulas"><button class="pilula ${V.pos === 'sala' ? '' : 'off'}" data-f="comodo" data-x="${V.pos}">Ver de cima</button>${pilula}</div></div><div class="estica"></div>${cartao}
     <div class="acoes">${ac('andar', 'Andar')}${ac('vasculhar', 'Vasculhar')}${ac('escutar', 'Escutar')}${ac('interrogar', 'Interrogar', { quem: aqui, minuto: livreMinuto(aqui) })}</div>
     <div class="trio">${bt('Caderno', 'abrir', 'caderno')}${bt('Acusar', 'abrir', 'acusar', porqueNaoAcusa() ? 'off' : '')}${bt('Fechar rodada', 'fechar', '', V.confirmou ? 'off' : V.fichas === 0 ? 'forte' : '')}</div>`;
 }
@@ -313,6 +313,12 @@ const lerCampos = () => { if ($('nome')) digitado = $('nome').value; if ($('codi
 const F = {
   menu() { V = null; versao = 0; R = null; ir('menu'); },
   regras() { deOnde = FORA.includes(tela) ? 'menu' : 'partida'; ir('regras'); }, voltarRegras() { deOnde === 'partida' && V ? ir(qualTela()) : ir('menu'); },
+  // cômodo visto de cima e em 360 graus, por cima do jogo. Na partida não tem pista de exemplo, e os alfinetes ficam guardados com ela
+  comodo(l) {
+    if (l && l !== 'sala') return negar('Por enquanto, só a Sala tem a vista de cima.');
+    som.clique(); const f = document.createElement('iframe'); f.id = 'comodo'; f.title = 'Sala em 360 graus'; f.src = 'amostra-sala.html?dentro' + (l ? '&partida=' + V.codigo : ''); f.allow = 'autoplay';
+    document.body.append(f); som.ambiente('sala'); som.tema(.1); cenario.tempo('calma'); if (!preso) { preso = true; history.pushState({ apagao: 1 }, ''); }
+  },
   sair() { location.href = '../index.html'; }, atualizar() { atualizar.agora(); },
   // quem é você
   jaJoguei() { busca = ''; buscarNomes(); ir('nomes'); },
@@ -414,9 +420,11 @@ async function buscarNomes() {
 }
 // botão Voltar do celular: no meio da partida pergunta antes de sair, nas outras telas volta uma
 let preso = false;
+function fecharComodo() { const f = $('comodo'); if (f) { f.remove(); desenha(); } }
+window.addEventListener('message', e => { if (e.origin === location.origin && e.data === 'fecharComodo') fecharComodo(); });
 function prender() { if (!preso && tela !== 'menu') { preso = true; history.pushState({ apagao: 1 }, ''); } }
 window.addEventListener('popstate', () => {
-  preso = false; if (tela === 'menu') return history.back();
+  preso = false; if ($('comodo')) { fecharComodo(); return; } if (tela === 'menu') return history.back();
   if (tela === 'regras') F.voltarRegras(); else if (FORA.includes(tela)) ir('menu'); else if (tela === 'fim') F.encerrar(); else if (painel) fecharPainel(); else abrir('sair');
   prender();
 });
@@ -435,7 +443,7 @@ document.addEventListener('visibilitychange', () => {
 som.acordar(); som.quandoTocar(() => { document.body.classList.remove('mudo'); cenario.abertura(); });
 setTimeout(() => { if (som.ligado && !som.tocando()) document.body.classList.add('mudo'); }, 1200);
 ['pointerup', 'touchend', 'keydown'].forEach(n => document.addEventListener(n, () => som.acordar(), { passive: true }));
-atualizar.iniciar(() => ['menu', 'regras'].includes(tela), avisar);
+atualizar.iniciar(() => ['menu', 'regras'].includes(tela) && !$('comodo'), avisar);
 const sala = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 if (sala) {
   history.replaceState(null, '', location.pathname);

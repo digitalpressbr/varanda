@@ -11,7 +11,7 @@ let p = null;                          // a que está aberta
 const salvar = () => { p.quando = Date.now(); gravar([p, ...guardadas().filter(x => x.codigo !== p.codigo)]); };
 export const abrir = codigo => { p = guardadas().find(x => x.codigo === codigo) || null; return p; };
 export const anotar = info => { if (p) { p.info = info; salvar(); } };
-export const esquecer = codigo => { gravar(guardadas().filter(x => x.codigo !== codigo)); ['marcas', 'rascunho', 'notas'].forEach(k => localStorage.removeItem(`apagao.${k}.${codigo}`)); if (p && p.codigo === codigo) p = null; };
+export const esquecer = codigo => { gravar(guardadas().filter(x => x.codigo !== codigo)); ['marcas', 'rascunho', 'notas', 'alfinetes'].forEach(k => localStorage.removeItem(`apagao.${k}.${codigo}`)); if (p && p.codigo === codigo) p = null; };
 export const treino = () => !!(p && p.treino);
 
 async function servidor(corpo) {
