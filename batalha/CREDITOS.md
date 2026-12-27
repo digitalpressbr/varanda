@@ -18,6 +18,10 @@ Baixado em 12/12/2026. Os arquivos originais ficam fora do jogo, em `Jogos\camer
 | `img/tex/camuflagem.jpg` | green_metal_rust (com manchas de camuflagem nossas por cima) | https://polyhaven.com/a/green_metal_rust |
 | `img/tex/ceu.jpg` | kloofendal_48d_partly_cloudy_puresky | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
 
+## Pinturas da versão 0.23.0
+
+Os arquivos `.webp` de `img/tex/` (árvores, folhas, chão, pedras, neve, céu e metais) foram gerados no Runway na conta da Digital Press BR, no estilo da capa do jogo.
+
 ## Sons — OpenGameArt (opengameart.org), CC0
 
 | Arquivo no jogo | Material de origem | Autor | Página |

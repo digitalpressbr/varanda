@@ -1,9 +1,10 @@
 // Modelos da fase 3 (próprios, feitos com formas geométricas): soldado-robô de corpo inteiro, tiro de laser,
 // Caixa de Som Gigante, onda sonora e fio elétrico.
 import * as THREE from 'three';
-import { mat, caixaRedonda } from './modelos.js';
+import { mat, caixaRedonda, maoRobo, mAmareloAviso, botaoLado, parafusos } from './modelos.js';
 import { tex } from './texturas.js';
 import { criarEscudoEnergia } from './modelos5.js';
+import { pintar } from './pintura.js';
 
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const EIXO_Y = new THREE.Vector3(0, 1, 0);
@@ -113,7 +114,7 @@ function geosSoldado(tipo) {
 }
 export function criarSoldado(tipo = 'soldado') {
   const G = geosSoldado(tipo), C = TIPOS[tipo];
-  if (!_matSoldado) _matSoldado = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.52, map: tex.riscos() });
+  if (!_matSoldado) _matSoldado = pintar(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.55 }), 'chapas', 0.62, 0.95);
   const g = new THREE.Group(), f = new THREE.Group(); f.scale.setScalar(0.95); g.add(f);
   f.add(new THREE.Mesh(G.corpo, _matSoldado));
   const luzMat = new THREE.MeshBasicMaterial({ color: C.luz, fog: false });
@@ -204,7 +205,7 @@ export function criarCaixaSomGigante() {
   const braco = lado => {
     const b = new THREE.Group(); b.position.set(lado * 1.34, 4.68, 0);
     b.add(malha(cap(0.31, 0.85, 10), mCamisa, 0, -0.72, 0), malha(cil(0.35, 0.35, 0.16, 12), mCamisa, 0, -1.28, 0), malha(esf(0.3, 10), mMetal, 0, -1.36, 0),
-      malha(cap(0.27, 0.8, 10), mMetal, 0, -1.95, 0), malha(caixaRedonda(0.58, 0.58, 0.62, 0.18), mMetal, 0, -2.68, 0));
+      malha(cap(0.27, 0.8, 10), mMetal, 0, -1.95, 0), maoRobo(0.82, lado, mMetal, mBorda).translateY(-2.32), malha(cil(0.33, 0.33, 0.14, 14), mAmareloAviso(), 0, -2.3, 0));
     corpo.add(b); return b;
   };
   const bracoE = braco(-1), bracoD = braco(1);
@@ -219,6 +220,7 @@ export function criarCaixaSomGigante() {
   falante(cabeca, 0.58, 0, 0.7, -0.67); falante(cabeca, 0.24, 0, 1.5, -0.67);
   for (const sx of [-1, 1]) for (const sy of [0.08, 1.82]) cabeca.add(malha(caixaRedonda(0.2, 0.2, 0.2, 0.05), mBorda, sx * 0.78, sy, -0.55));
   for (const sx of [-1, 1]) { const alca = malha(new THREE.TorusGeometry(0.2, 0.04, 6, 14, Math.PI), mBorda, sx * 0.86, 1.0, 0); alca.rotation.set(0, Math.PI / 2, -Math.PI / 2 * sx); cabeca.add(alca); }
+  for (const lado of [-1, 1]) { const b = botaoLado(0.2, lado, mBorda, mAmareloAviso()); b.position.set(lado * 0.88, 0.45, 0); cabeca.add(b); }
   corpo.add(cabeca);
   g.scale.setScalar(1.1);
   g.userData = { corpo, pernaE, pernaD, bracoE, bracoD, toco, cabeca, cones, anelMat };

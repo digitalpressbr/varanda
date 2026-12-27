@@ -3,7 +3,7 @@
 // "implementada: false" = fase planejada, ainda em construção.
 // "referencia" = imagem de consulta em Jogos\cameraman-referencias (fora do jogo; ver docs/referencias-visuais.md).
 
-export const VERSAO = '0.22.0';
+export const VERSAO = '0.23.0';
 
 export const BASE = {
   energiaJogador: 100,
@@ -114,8 +114,8 @@ export const FASES = [
       ceu: 0xe9b27c, nevoa: 0xd9b48a, chao: 0x587436, caminho: 0x86694a,
       ceuFoto: { horizonte: 0xd9b996, tom: 0xffd2a4 },
       luz: { sol: 0xffc680, forca: 2.9, hemiCeu: 0xffdcb4, hemiChao: 0x4a4630, hemiForca: 0.95, giro: 2.2, exposicao: 1.08, nevoaPerto: 24, nevoaLonge: 92 },
-      mata: { pinho: 0.3, tom: [1.06, 0.86, 0.62], capim: [1.0, 0.86, 0.6] },
-      tomChao: 0xe6c79a,
+      mata: { pinho: 0.3, tom: [1.06, 0.93, 0.72], capim: [1.02, 0.92, 0.68] },
+      tomChao: 0xf2e0c2,
     },
     inimigos: { tipo: 'serra', energia: 42, velocidade: 6.4, dano: 11, maxSimultaneos: 5 },
     chefeTipo: 'privada',
@@ -131,7 +131,7 @@ export const FASES = [
     cenario: {
       ceu: 0x9cb8d0, nevoa: 0x9db594, chao: 0x546f33, caminho: 0x806446,
       ceuFoto: { horizonte: 0xb4c2bd, tom: 0xd8e2e6 },
-      luz: { sol: 0xeef4ff, forca: 2.15, hemiCeu: 0xd2e2ec, hemiChao: 0x3c4a30, hemiForca: 1.25, giro: -1.1, exposicao: 1.06, nevoaPerto: 20, nevoaLonge: 86 },
+      luz: { sol: 0xeef4ff, forca: 2.15, hemiCeu: 0xd2e2ec, hemiChao: 0x3c4a30, hemiForca: 1.25, giro: -1.1, exposicao: 1.18, nevoaPerto: 20, nevoaLonge: 86 },
       mata: { pinho: 0.72, tom: [0.8, 0.94, 0.82], capim: [0.82, 0.96, 0.8] },
       tomChao: 0xcbd9c4,
     },
@@ -157,7 +157,7 @@ export const FASES = [
       tomChao: 0xc9d4b6,
       clima: {
         tipo: 'tempestade',
-        fechado: { sol: 0x9aa7ba, forca: 1.15, hemiCeu: 0x9aa8ba, hemiChao: 0x46524a, hemiForca: 1.45, exposicao: 1.08, nevoaPerto: 12, nevoaLonge: 60, nevoa: 0x6c7982, ceu: 0x3d454e },
+        fechado: { sol: 0x9aa7ba, forca: 1.15, hemiCeu: 0x9aa8ba, hemiChao: 0x46524a, hemiForca: 1.75, exposicao: 1.3, nevoaPerto: 12, nevoaLonge: 60, nevoa: 0x6c7982, ceu: 0x3d454e },
         // p = quanto da fase já foi andado (0 no começo, 1 na entrada da arena)
         etapas: [
           { p: 0, chuva: 0.55, escuro: 0.8, raios: 0.4 }, { p: 0.2, chuva: 1, escuro: 1, raios: 1 }, { p: 0.66, chuva: 1, escuro: 1, raios: 1 },

@@ -27,7 +27,7 @@ function discoSerra() {
 export function criarSerra() {
   const g = new THREE.Group();
   const mMetal = mat(0x24272d, { metal: 0.55, rugosidade: 0.4 });
-  const mAco = mat(0xd2d9e0, { metal: 0.9, rugosidade: 0.2 });
+  const mAco = mat(0x8b939c, { metal: 0.85, rugosidade: 0.35 });
   const disco = malha(discoSerra(), mAco);                                               // serra que gira
   const miolo = malha(cil(0.3, 0.34, 0.09, 16), mat(0x8a1f1f, { metal: 0.5, rugosidade: 0.4 }));
   const cupula = malha(esf(0.3, 14), mMetal, 0, 0.06, 0); cupula.scale.y = 0.62;         // corpo em cima do disco
@@ -65,6 +65,8 @@ export function criarDesentupidor() {
 // ---------------- Chefe da fase 2: Cameraman na Privada
 // Robô de cabeça de câmera sentado numa privada voadora (louça branca, caixa acoplada, jatos embaixo e dos lados).
 // Visual cômico e mecânico: parafusos, cintas de aço e faixas de aviso. Em cada mão, um desentupidor com espinhos.
+// braço passando ao lado do vaso: abre para fora, para o desentupidor e a mão não entrarem na louça nem nas pernas
+export function abrirBracoPrivada(b, lado) { const a = b.rotation.x, k = a > -0.1 ? Math.min(1, Math.max(0, 0.9 - a) * 1.9) : a > -1.5 ? 1 : Math.max(0.68, 1 - (-1.5 - a) * 0.5); b.rotation.z = lado * (0.12 + 1.2 * k); }
 export function criarCameramanPrivada() {
   const g = new THREE.Group();
   const corpo = new THREE.Group(); g.add(corpo);
@@ -72,7 +74,7 @@ export function criarCameramanPrivada() {
   const mLouca2 = new THREE.MeshStandardMaterial({ color: 0xdcdad0, roughness: 0.3, metalness: 0.05 });
   const mFerro = mat(0x24262b, { metal: 0.6, rugosidade: 0.4 });
   const mAco = mat(0x9aa1a9, { metal: 0.85, rugosidade: 0.3 });
-  const mTerno = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x30323a).multiplyScalar(3.4), map: tex.tecido(), metalness: 0, roughness: 0.92 });
+  const mTerno = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x3b4152).multiplyScalar(7.5), map: tex.tecido(), metalness: 0, roughness: 0.92 });
   const mJato = mat(0x6ad4ff, { brilho: true, transparente: true, opacidade: 0.85 });
   const mAviso = mat(0xf2c21c, { metal: 0.1, rugosidade: 0.6 });
 
@@ -106,11 +108,13 @@ export function criarCameramanPrivada() {
   corpo.add(malha(caixaRedonda(0.62, 0.5, 0.16, 0.06), mFerro, 0, 2.42, -0.36));
   corpo.add(malha(caixaRedonda(0.1, 0.36, 0.04, 0.02, 1), mat(0xb02020), 0, 2.46, -0.455));
   const nucleo = malha(cil(0.08, 0.08, 0.03, 12), mat(CORES.vermelho, { brilho: true }), 0, 2.26, -0.455); nucleo.rotation.x = Math.PI / 2; corpo.add(nucleo);
-  // joelhos aparecendo na frente do vaso
+  // pernas de quem está sentado: a coxa passa por cima do assento, o joelho fica para fora do vaso e a canela desce livre
+  const canelas = [];
   for (const lado of [-1, 1]) {
-    const coxa = malha(cap(0.14, 0.5), mTerno, lado * 0.3, 1.86, -0.72); coxa.rotation.x = Math.PI / 2 - 0.25; corpo.add(coxa);
-    corpo.add(malha(cap(0.12, 0.62), mTerno, lado * 0.3, 1.42, -1.12));
-    corpo.add(malha(caixaRedonda(0.26, 0.14, 0.42, 0.05), mFerro, lado * 0.3, 0.98, -1.2));
+    const coxa = malha(cap(0.15, 1.02, 12), mTerno, lado * 0.31, 2.055, -0.86); coxa.rotation.x = Math.PI / 2; corpo.add(coxa);
+    const c = new THREE.Group(); c.position.set(lado * 0.31, 2.05, -1.52); corpo.add(c); canelas.push(c);
+    const joelho = malha(cil(0.15, 0.15, 0.3, 16), mAco); joelho.rotation.z = Math.PI / 2;
+    c.add(joelho, malha(cap(0.125, 0.6, 10), mTerno, 0, -0.45, 0), malha(cil(0.1, 0.1, 0.14, 12), mAco, 0, -0.88, 0), malha(caixaRedonda(0.27, 0.16, 0.5, 0.06), mFerro, 0, -0.98, -0.1));
   }
   corpo.add(malha(cil(0.11, 0.14, 0.2, 10), mFerro, 0, 2.98, -0.05));                    // pescoço
 
@@ -142,6 +146,6 @@ export function criarCameramanPrivada() {
   corpo.add(braçoE, braçoD);
 
   g.scale.setScalar(1.3);
-  g.userData = { corpo, braçoE, braçoD, desE: braçoE.userData.des, desD: braçoD.userData.des, lenteMat, jatos, cabeca, tampa };
+  g.userData = { corpo, canelas, braçoE, braçoD, desE: braçoE.userData.des, desD: braçoD.userData.des, lenteMat, jatos, cabeca, tampa };
   return g;
 }

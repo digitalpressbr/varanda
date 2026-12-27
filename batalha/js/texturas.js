@@ -341,12 +341,12 @@ function foto(arquivo, base) {
   carregador.load('img/tex/' + arquivo, t => { base.dispose(); base.image = t.image; base.needsUpdate = true; }, undefined, () => {});
   return base;
 }
-for (const [nome, arquivo] of [['grama', 'grama.jpg'], ['terra', 'terra.jpg'], ['casca', 'casca.jpg'], ['pedra', 'pedra.jpg'], ['madeira', 'madeira.jpg'], ['camuflagem', 'camuflagem.jpg']]) {
+for (const [nome, arquivo] of [['grama', 'grama.webp'], ['terra', 'terra.webp'], ['casca', 'casca.webp'], ['pedra', 'pedra.webp'], ['madeira', 'madeira.webp'], ['camuflagem', 'camuflagem.jpg']]) {
   const desenhada = tex[nome]; let pedida = false;
   tex[nome] = () => { const t = desenhada(); if (!pedida) { pedida = true; foto(arquivo, t); } return t; };
 }
 function corLisa(cor) { const c = tela(4); const x = c.getContext('2d'); x.fillStyle = cor; x.fillRect(0, 0, 4, 4); return c; }
-tex.cascaPinho = () => unica('cascaPinho', () => foto('casca_pinho.jpg', pronta(corLisa('#5a4030'))));
+tex.cascaPinho = () => unica('cascaPinho', () => foto('casca_pinho.webp', pronta(corLisa('#5a4030'))));
 tex.chapa = () => unica('chapa', () => foto('chapa.jpg', pronta(corLisa('#3a3a36'))));
 tex.pedraRelevo = () => unica('pedraRelevo', () => { const t = carregador.load('img/tex/pedra_relevo.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; });
 // céu de foto (360 graus); devolve a textura por aviso, quando terminar de carregar
@@ -391,6 +391,10 @@ tex.gelo = () => unica('gelo', () => {
   });
   return pronta(c, { aniso: 8 });
 });
+for (const [nome, arquivo] of [['neve', 'neve.webp'], ['nevePisada', 'neve_pisada.webp'], ['gelo', 'gelo.webp']]) {
+  const desenhada = tex[nome]; let pedida = false;
+  tex[nome] = () => { const t = desenhada(); if (!pedida) { pedida = true; foto(arquivo, t); } return t; };
+}
 // copia a textura de uma árvore e põe neve na parte de cima de cada camada de galhos (os galhos continuam verdes por baixo)
 function nevar(base, nome, forca = 1) {
   return unica(nome, () => {

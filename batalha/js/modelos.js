@@ -1,6 +1,7 @@
 // Modelos próprios feitos com formas geométricas arredondadas (nada baixado da internet).
 import * as THREE from 'three';
 import { tex } from './texturas.js';
+import { pintar } from './pintura.js';
 
 const cacheMat = new Map();
 export function mat(cor, opc = {}) {
@@ -12,10 +13,15 @@ export function mat(cor, opc = {}) {
   } else {
     // metal de verdade: riscos de uso, mais reflexo do céu
     const metalico = (opc.metal ?? 0.3) >= 0.45;
+    // estilo da capa: aço cinza pintado, com chapas, rebites e desgaste. Cor escura clareia para o desenho aparecer.
+    const c = new THREE.Color(cor), h = c.getHSL({}, THREE.SRGBColorSpace), aviso = metalico && h.h > 0.08 && h.h < 0.17 && h.s > 0.5 && h.l > 0.3;
+    if (metalico && h.l < 0.36) c.setHSL(h.s < 0.3 ? 0.09 : h.h, h.s < 0.3 ? 0.05 : h.s, 0.135 + h.l * 0.82, THREE.SRGBColorSpace);
+    else if (h.l < 0.14 && !opc.emissivo) c.setHSL(h.h, h.s * 0.6, 0.05 + h.l, THREE.SRGBColorSpace);
     m = new THREE.MeshStandardMaterial({
-      color: cor, roughness: opc.rugosidade ?? 0.5, metalness: metalico ? Math.max(0.8, opc.metal) : (opc.metal ?? 0.3), map: metalico ? tex.riscos() : null,
+      color: aviso ? 0xffffff : c, roughness: metalico ? Math.max(0.42, opc.rugosidade ?? 0.5) : opc.rugosidade ?? 0.5, metalness: metalico ? (h.l > 0.6 ? 0.7 : 0.38) : Math.min(0.2, opc.metal ?? 0.2),
       flatShading: !!opc.facetado, emissive: opc.emissivo ?? 0x000000, emissiveIntensity: opc.emissivoForca ?? 1,
     });
+    pintar(m, aviso ? 'amarelo' : (opc.metal ?? 0.3) < 0.1 ? null : metalico && h.l < 0.6 ? 'chapas' : 'liso', aviso ? 0.7 : metalico ? 0.95 : 0.8, metalico ? 1.2 : 0.7);
   }
   cacheMat.set(chave, m);
   return m;
@@ -49,6 +55,39 @@ function malha(geo, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, m); 
 const cap = (r, c, s = 6) => new THREE.CapsuleGeometry(r, c, 3, s);
 const cil = (r1, r2, h, s = 12) => new THREE.CylinderGeometry(r1, r2, h, s);
 const esf = (r, s = 12) => new THREE.SphereGeometry(r, s, Math.max(6, s * 0.75 | 0));
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+// junta peças do mesmo material numa malha só (menos trabalho para o celular)
+export function unir(malhas, m) {
+  const pos = [], nor = [], uv = [], v = new THREE.Vector3(), mn = new THREE.Matrix3();
+  for (const o of malhas) {
+    o.updateMatrix(); mn.getNormalMatrix(o.matrix);
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, P = g.attributes.position, N = g.attributes.normal;
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrix); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(mn).normalize(); nor.push(v.x, v.y, v.z); uv.push(0, 0); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeBoundingSphere();
+  return new THREE.Mesh(g, m);
+}
+// mão de robô meio fechada, com dedos de aço articulados. O pulso fica em cima (y = 0) e a palma olha para a frente.
+export function maoRobo(tam, lado, m, mJunta) {
+  const p = [malha(caixaRedonda(0.62, 0.56, 0.34, 0.09, 2), m, 0, -0.34, 0)], j = [malha(cil(0.2, 0.22, 0.16, 12), m, 0, -0.04, 0)];
+  const dedo = (x, y, z, giroZ, comp) => {
+    let a = V(x, y, z), ang = 0.15;
+    for (let k = 0; k < 3; k++) {
+      const L = comp * (1 - k * 0.16), b = V(a.x + Math.sin(giroZ) * L, a.y - Math.cos(ang) * L, a.z - Math.sin(ang) * L);
+      const f = malha(caixaRedonda(0.135 - k * 0.012, L * 0.98, 0.15 - k * 0.012, 0.03, 1), m, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); f.rotation.set(ang, 0, giroZ); p.push(f);
+      j.push(malha(esf(0.078 - k * 0.006, 8), m, a.x, a.y, a.z)); a = b; ang += 0.62;
+    }
+  };
+  for (let i = 0; i < 4; i++) dedo(-0.235 + i * 0.157, -0.62, 0, 0, 0.23);
+  dedo(-0.36 * lado, -0.28, -0.04, -0.55 * lado, 0.22);
+  const g = new THREE.Group(); g.add(unir(p, m), unir(j, mJunta)); g.scale.setScalar(tam); return g;
+}
+// placas de detalhe no padrão da capa: parafusos nos cantos, respiro redondo com grade e botão lateral com aro amarelo
+export function parafusos(pts, r, m) { return unir(pts.map(p => malha(esf(r, 7), m, ...p)), m); }
+export function respiro(r, m, mEsc) { const g = new THREE.Group(), a = malha(cil(r, r * 1.08, r * 0.35, 16), m); a.rotation.x = Math.PI / 2; g.add(a, unir([-0.5, 0, 0.5].map(y => malha(new THREE.BoxGeometry(r * 1.4 * (y ? 0.8 : 1), r * 0.17, r * 0.12), mEsc, 0, y * r, -r * 0.2)), mEsc)); return g; }
+export function botaoLado(r, lado, m, mAro) { const g = new THREE.Group(), a = malha(cil(r, r * 1.1, r * 0.8, 16), m), b = malha(new THREE.TorusGeometry(r * 0.82, r * 0.17, 8, 20), mAro, 0, r * 0.42, 0), c = malha(cil(r * 0.5, r * 0.55, r * 0.35, 12), m, 0, r * 0.5, 0); b.rotation.x = Math.PI / 2; g.add(a, b, c); g.rotation.z = -Math.PI / 2 * lado; return g; }
+export const mAmareloAviso = () => mat(0xc79a1e, { metal: 0.5, rugosidade: 0.55 });
 
 export const CORES = {
   metal: 0x2a2e35, metalClaro: 0x4a505a, terno: 0x23262c, ciano: 0x37e8ff, vermelho: 0xff3b3b,
@@ -187,28 +226,67 @@ export function criarEscopeta() {
 }
 
 // ---------------- Inimigo pequeno: robô voador com tela de TV e duas lâminas
+// tela de tubo acesa: vidro abaulado com linhas de varredura, mira e reflexo (a cor vem do material)
+const _telas = new Map();
+export function texturaMira(tipo = 'mira') {
+  if (_telas.has(tipo)) return _telas.get(tipo);
+  const L = 256, A = 192, c = document.createElement('canvas'); c.width = L; c.height = A; const x = c.getContext('2d');
+  const g = x.createRadialGradient(L / 2, A / 2, 10, L / 2, A / 2, 165); g.addColorStop(0, '#a2a2a2'); g.addColorStop(0.6, '#707070'); g.addColorStop(1, '#343434'); x.fillStyle = g; x.fillRect(0, 0, L, A);
+  x.fillStyle = 'rgba(0,0,0,0.26)'; for (let y = 0; y < A; y += 4) x.fillRect(0, y, L, 1.6);
+  x.strokeStyle = x.fillStyle = '#ffffff'; x.shadowColor = '#ffffff'; x.shadowBlur = 9; x.lineWidth = 6;
+  x.beginPath(); x.arc(L / 2, A / 2, 44, 0, 7); x.stroke(); x.beginPath(); x.arc(L / 2, A / 2, 16, 0, 7); x.fill();
+  x.lineWidth = 4; for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; x.beginPath(); x.moveTo(L / 2 + Math.cos(a) * 30, A / 2 + Math.sin(a) * 30); x.lineTo(L / 2 + Math.cos(a) * 66, A / 2 + Math.sin(a) * 66); x.stroke(); }
+  x.shadowBlur = 0; const r = x.createLinearGradient(0, 0, L * 0.7, A); r.addColorStop(0, 'rgba(255,255,255,0.34)'); r.addColorStop(0.35, 'rgba(255,255,255,0.04)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.beginPath(); x.moveTo(0, 0); x.lineTo(L * 0.62, 0); x.lineTo(L * 0.3, A); x.lineTo(0, A); x.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; _telas.set(tipo, t); return t;
+}
+// vidro abaulado: o meio da tela fica um pouco para a frente
+let _gVidro = null;
+function geoVidro() {
+  if (_gVidro) return _gVidro;
+  const g = new THREE.PlaneGeometry(1, 1, 10, 8), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const a = p.getX(i) * 2, b = p.getY(i) * 2; p.setZ(i, (1 - a * a) * (1 - b * b) * 0.09); }
+  g.computeVertexNormals(); return _gVidro = g;
+}
+let _pecasDrone = null;
 export function criarDrone() {
   const g = new THREE.Group();
-  const mMetal = mat(CORES.metal, { metal: 0.5, rugosidade: 0.35 });
-  const corpo = malha(caixaRedonda(0.62, 0.46, 0.4, 0.09), mMetal);
-  const tela = malha(new THREE.PlaneGeometry(0.46, 0.32), mat(0x3cff9a, { brilho: true }), 0, 0, -0.205);
-  tela.rotation.y = Math.PI;
-  const olhoE = malha(cil(0.05, 0.06, 0.05, 12), mat(0x101216, { metal: 0.7, rugosidade: 0.25 }), 0, -0.01, -0.215); olhoE.rotation.x = Math.PI / 2;      // lente
-  const olhoD = malha(cil(0.03, 0.03, 0.012, 10), mat(0xff3030, { brilho: true }), 0, -0.01, -0.245); olhoD.rotation.x = Math.PI / 2;
-  const antena = malha(cil(0.012, 0.012, 0.22, 5), mMetal, 0.12, 0.33, 0);
-  const ponta = malha(esf(0.035, 6), mat(CORES.vermelho, { brilho: true }), 0.12, 0.45, 0);
-  const anel = malha(new THREE.TorusGeometry(0.2, 0.04, 6, 16), mat(CORES.laranja, { brilho: true }), 0, -0.3, 0);
-  anel.rotation.x = Math.PI / 2;
-  const mLam = mat(0xc8d2dc, { metal: 0.9, rugosidade: 0.2 });
+  const mMetal = mat(0x3a3b3d, { metal: 0.5, rugosidade: 0.45 }), mMoldura = mat(0x5a5b5c, { metal: 0.5, rugosidade: 0.45 }), mEscuro = mat(0x17181b, { metal: 0.3, rugosidade: 0.6 });
+  if (!_pecasDrone) {                                             // peças fixas: guardadas uma vez e usadas por todos
+    const arco = (lado) => new THREE.CatmullRomCurve3([new THREE.Vector3(0.33 * lado, -0.04, 0.05), new THREE.Vector3(0.43 * lado, -0.14, 0.03), new THREE.Vector3(0.4 * lado, -0.27, 0), new THREE.Vector3(0.24 * lado, -0.29, 0)]);
+    _pecasDrone = { fioE: new THREE.TubeGeometry(arco(-1), 14, 0.013, 6), fioD: new THREE.TubeGeometry(arco(1), 14, 0.013, 6), luz: cil(0.2, 0.17, 0.05, 20), facho: new THREE.ConeGeometry(0.3, 0.42, 18, 1, true), botao: cil(0.09, 0.105, 0.07, 14), parafuso: esf(0.017, 6), mola: cil(0.022, 0.03, 0.06, 8) };
+  }
+  const P = _pecasDrone;
+  const corpo = malha(caixaRedonda(0.62, 0.46, 0.4, 0.075), mMetal);
+  g.add(corpo, malha(caixaRedonda(0.6, 0.44, 0.09, 0.04), mMoldura, 0, 0, -0.185), malha(caixaRedonda(0.5, 0.35, 0.03, 0.012), mEscuro, 0, 0, -0.226));
+  const tela = malha(geoVidro(), new THREE.MeshBasicMaterial({ color: 0x2dff8c, map: texturaMira() }), 0, 0, -0.243); tela.scale.set(0.45, 0.31, 0.4); tela.rotation.y = Math.PI;
+  for (const x of [-0.272, 0.272]) for (const y of [-0.19, 0.19]) g.add(malha(P.parafuso, mMoldura, x, y, -0.228));
+  for (const lado of [-1, 1]) {
+    const b = malha(P.botao, mMoldura, 0.335 * lado, 0.02, 0.02); b.rotation.z = -Math.PI / 2 * lado; const b2 = malha(P.botao, mEscuro, 0.372 * lado, 0.02, 0.02); b2.rotation.z = -Math.PI / 2 * lado; b2.scale.setScalar(0.62); g.add(b, b2);
+  }
+  const mFio = mat(0x3dff7a, { brilho: true }); g.add(malha(P.fioE, mFio), malha(P.fioD, mFio));
+  const antena = malha(cil(0.011, 0.011, 0.2, 5), mMoldura, 0.1, 0.36, 0), mola = malha(P.mola, mEscuro, 0.1, 0.25, 0);
+  const ponta = malha(esf(0.032, 8), mat(0xff4a40, { brilho: true }), 0.1, 0.47, 0);
+  const brilho = new THREE.Sprite(mBrilhoPonta()); brilho.position.copy(ponta.position); brilho.scale.setScalar(0.24);
+  // luz laranja embaixo, com o facho que o faz flutuar
+  const anel = malha(P.luz, mat(0xffc25a, { brilho: true }), 0, -0.24, 0);
+  const facho = malha(P.facho, mFachoDrone(), 0, -0.46, 0); facho.castShadow = false;
+  const mLam = mat(0xc8d2dc, { metal: 0.9, rugosidade: 0.25 });
   const braçoE = new THREE.Group(); braçoE.position.set(-0.36, -0.05, 0);
-  braçoE.add(malha(cap(0.05, 0.18, 5), mMetal, 0, -0.08, 0));
-  const lamE = malha(caixaRedonda(0.018, 0.07, 0.58, 0.008, 1), mLam, 0, -0.2, -0.25); braçoE.add(lamE);
-  braçoE.add(malha(caixaRedonda(0.022, 0.012, 0.56, 0.004, 1), mat(CORES.ciano, { brilho: true }), 0, -0.238, -0.25));      // fio da lâmina
+  braçoE.add(malha(cap(0.05, 0.18, 6), mMoldura, 0, -0.08, 0));
+  braçoE.add(malha(caixaRedonda(0.018, 0.07, 0.58, 0.008, 1), mLam, 0, -0.2, -0.25), malha(caixaRedonda(0.07, 0.09, 0.1, 0.02, 1), mat(0xc79a1e, { metal: 0.5 }), 0, -0.2, 0.0));
+  braçoE.add(malha(caixaRedonda(0.022, 0.012, 0.56, 0.004, 1), mat(0x3dff7a, { brilho: true }), 0, -0.238, -0.25));      // fio da lâmina
   const braçoD = braçoE.clone(); braçoD.position.x = 0.36;
-  g.add(corpo, tela, olhoE, olhoD, antena, ponta, anel, braçoE, braçoD);
+  g.add(tela, antena, mola, ponta, brilho, anel, facho, braçoE, braçoD);
   g.userData = { tela, braçoE, braçoD, anel };
   return g;
 }
+let _mBrilho = null, _mFacho = null;
+const mBrilhoPonta = () => _mBrilho || (_mBrilho = new THREE.SpriteMaterial({ map: texturaBola(), color: 0xff4438, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 }));
+const mFachoDrone = () => _mFacho || (_mFacho = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  vertexShader: 'varying float vK; void main() { vK = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+  fragmentShader: 'varying float vK; void main() { gl_FragColor = vec4( vec3( 1.0, 0.62, 0.2 ) * pow( vK, 1.7 ) * 0.5, 1.0 ); }',
+}));
 
 // ---------------- Chefe da fase 1: TV Man Roxo Menor
 // Inspirado na referência (fase-01): armadura preta pesada, ombreiras grandes, TV preta com chiado roxo,
@@ -247,6 +325,7 @@ export function criarTVManRoxo() {
   const mArm2 = mat(0x2b2d34, { metal: 0.5, rugosidade: 0.5 });
   const mRoxo = mat(0xb14dff, { brilho: true, dupla: true });
   const mJato = mat(0xc77dff, { brilho: true, transparente: true, opacidade: 0.85 });
+  const mAviso = mAmareloAviso(), mAcoP = mat(0x8d9298, { metal: 0.8, rugosidade: 0.4 }), mVerdeRoxo = mRoxo, mEsc = mat(0x111216);
 
   const corpo = new THREE.Group(); g.add(corpo);
   // pernas com joelheiras, terminando em jatos (ele voa baixo)
@@ -281,7 +360,10 @@ export function criarTVManRoxo() {
     b.add(malha(caixaRedonda(0.5, 0.32, 0.5, 0.08), mArm2, 0.06 * lado, 0.12, 0));       // ombreira
     b.add(malha(cap(0.14, 0.35), mArm, 0, -0.28, 0));
     b.add(malha(caixaRedonda(0.3, 0.36, 0.3, 0.06), mArm2, 0, -0.62, 0));                 // manopla
-    b.add(malha(esf(0.13, 8), mArm, 0, -0.86, 0));                                       // punho
+    const mao = maoRobo(0.46, lado, mArm2, mArm); mao.position.set(0, -0.78, 0); b.add(mao);
+    b.add(malha(caixaRedonda(0.33, 0.07, 0.33, 0.025, 2), mAviso, 0, -0.76, 0), malha(caixaRedonda(0.02, 0.05, 0.16, 0.008, 1), mVerdeRoxo, 0.105 * lado, -0.42, -0.1));
+    const ob = botaoLado(0.13, lado, mArm, mAviso); ob.position.set(0.3 * lado, 0.12, 0); b.add(ob);
+    b.add(parafusos([[-0.13, 0.2, -0.25], [0.25 * lado, 0.2, -0.25], [-0.13, 0.04, -0.25], [0.25 * lado, 0.04, -0.25], [-0.1, -0.5, -0.155], [0.1, -0.5, -0.155]], 0.02, mAcoP));
     const lam = malha(laminaCurva(1.2, 0.22, 0.4 * lado), mRoxo, 0.17 * lado, -0.45, 0);
     lam.rotation.set(0, 0, -Math.PI / 2);                                                  // desce pelo lado de fora do antebraço e passa da mão
     b.add(lam);
@@ -291,6 +373,14 @@ export function criarTVManRoxo() {
   const braçoE = braço(-1), braçoD = braço(1);
   corpo.add(braçoE, braçoD);
 
+  // peito no padrão da capa: placa amarela na barriga, respiros e parafusos
+  corpo.add(malha(caixaRedonda(0.46, 0.12, 0.05, 0.02, 2), mAviso, 0, 1.2, -0.345), malha(caixaRedonda(0.2, 0.09, 0.05, 0.02, 2), mAviso, -0.0, 1.66, -0.35));
+  for (const lado of [-1, 1]) {
+    const r = respiro(0.07, mArm2, mEsc); r.position.set(0.29 * lado, 1.26, -0.355); corpo.add(r);
+    corpo.add(malha(caixaRedonda(0.13, 0.055, 0.04, 0.015, 1), mAviso, 0.21 * lado, 0.72, -0.21), malha(new THREE.BoxGeometry(0.02, 0.22, 0.02), mRoxo, 0.2 * lado, 1.08, -0.31));
+  }
+  corpo.add(parafusos([[-0.34, 1.64, -0.35], [0.34, 1.64, -0.35], [-0.34, 1.42, -0.36], [0.34, 1.42, -0.36]], 0.024, mAcoP));
+
   // cabeça de TV preta com chiado roxo
   const cabeca = new THREE.Group(); cabeca.position.set(0, 2.2, 0.02); corpo.add(cabeca);
   cabeca.add(malha(caixaRedonda(1.0, 0.74, 0.62, 0.07), mArm));
@@ -298,6 +388,12 @@ export function criarTVManRoxo() {
   cabeca.add(malha(caixaRedonda(0.84, 0.58, 0.06, 0.03), mat(0x0c0c10), 0, -0.02, -0.3));
   const telaMat = new THREE.MeshBasicMaterial({ map: texturaChiado(), color: 0xc070ff });
   const tela = malha(new THREE.PlaneGeometry(0.74, 0.5), telaMat, 0, -0.02, -0.335); tela.rotation.y = Math.PI; cabeca.add(tela);
+  // moldura com parafusos, botões dos lados, luz em cima e cara brava na tela
+  cabeca.add(parafusos([[-0.44, 0.28, -0.31], [0.44, 0.28, -0.31], [-0.44, -0.31, -0.31], [0.44, -0.31, -0.31]], 0.028, mAcoP), malha(caixaRedonda(0.34, 0.06, 0.2, 0.02, 1), mRoxo, 0, 0.42, -0.1));
+  for (const lado of [-1, 1]) { const b = botaoLado(0.13, lado, mArm2, mAviso); b.position.set(0.53 * lado, 0.02, 0); cabeca.add(b); }
+  const mCara = mat(0xffffff, { brilho: true });
+  cabeca.add(unir([-1, 1].map(l => { const o = malha(new THREE.BoxGeometry(0.17, 0.055, 0.012), mCara, 0.17 * l, 0.07, -0.342); o.rotation.z = 0.4 * l; return o; })
+    .concat([-2, -1, 0, 1, 2].map(k => malha(new THREE.BoxGeometry(0.06, 0.028, 0.012), mCara, k * 0.07, -0.14 - (2 - Math.abs(k)) * 0.018, -0.342))), mCara));
   cabeca.add(malha(cil(0.018, 0.018, 0.75, 5), mArm2, 0.38, 0.7, 0.22));                // antena alta
   cabeca.add(malha(cil(0.018, 0.018, 0.45, 5), mArm2, -0.36, 0.55, 0.22));              // antena baixa
   cabeca.add(malha(caixaRedonda(0.26, 0.12, 0.12, 0.03, 1), mArm2, 0.38, 1.02, 0.22));
@@ -310,7 +406,6 @@ export function criarTVManRoxo() {
 // Braços e mãos em primeira pessoa, de soldado: manga da farda camuflada dobrada, antebraço de gente, relógio,
 // luva tática de meio dedo cor de areia (bem diferente do aço e da madeira da arma) com proteção de borracha nos nós.
 // Cada dedo é uma fileira de falanges que dá a volta na peça por fora, com folga: nunca atravessa a arma.
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const _cima = new THREE.Vector3(0, 1, 0);
 function capEntre(a, b, r, m, seg = 8) {
   const dir = new THREE.Vector3().subVectors(b, a);

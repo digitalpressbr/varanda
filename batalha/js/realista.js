@@ -1,5 +1,6 @@
 // Tanque e AK-47 com silhueta e materiais mais próximos dos de verdade (modelos próprios, nada baixado).
 import * as THREE from 'three';
+import { pintar } from './pintura.js';
 import { caixaRedonda, texturaClarao } from './modelos.js';
 import { tex } from './texturas.js';
 
@@ -25,7 +26,7 @@ function perfil(pontos, espessura, bisel = 0) {
 const cache = new Map();
 function material(nome, fn) { if (!cache.has(nome)) cache.set(nome, fn()); return cache.get(nome); }
 const mAco = (cor = 0x24272c, rug = 0.34) => material('aco' + cor + rug, () => new THREE.MeshStandardMaterial({ color: cor, map: tex.riscos(), metalness: 0.9, roughness: rug }));
-const mMadeira = () => material('madeira', () => new THREE.MeshStandardMaterial({ map: tex.madeira(), metalness: 0, roughness: 0.4 }));
+const mMadeira = () => material('madeira', () => new THREE.MeshStandardMaterial({ color: 0x9a6238, map: tex.madeira(), metalness: 0, roughness: 0.4 }));
 const mBaquelite = () => material('baquelite', () => new THREE.MeshStandardMaterial({ color: 0x5a2a16, map: tex.riscos(), metalness: 0.1, roughness: 0.36 }));
 const mBorracha = () => material('borracha', () => new THREE.MeshStandardMaterial({ color: 0x131414, metalness: 0.1, roughness: 0.9 }));
 function texCamo() { const t = tex.camuflagem(); t.repeat.set(0.3, 0.3); return t; }
@@ -59,7 +60,7 @@ function texLetreiro() {
 export function criarAK() {
   const g = new THREE.Group();
   // aço fosfatado (cinza-escuro fosco, com o brilho só nas quinas gastas) e madeira envernizada
-  const aco = material('akAco', () => new THREE.MeshStandardMaterial({ color: 0x42464d, map: tex.riscos(), metalness: 0.45, roughness: 0.5 }));
+  const aco = material('akAco', () => pintar(new THREE.MeshStandardMaterial({ color: 0x4a4e55, map: tex.riscos(), metalness: 0.45, roughness: 0.5 }), 'liso', 0.22, 0.8));
   const acoClaro = material('akAcoClaro', () => new THREE.MeshStandardMaterial({ color: 0x7d848e, map: tex.riscos(), metalness: 0.7, roughness: 0.36 }));
   const mad = mMadeira(), baq = mBaquelite(), preto = mBorracha();
   // caixa da culatra (com rebites) e tampa abaulada com nervuras

@@ -1,7 +1,7 @@
 // Modelos da fase 5 (próprios, feitos com formas geométricas): escudo de energia do robô de escudo e o chefe
 // TV Man Espadachim (armadura escura, luz roxa, cabeça de TV, dois lasers nos ombros e uma espada grande).
 import * as THREE from 'three';
-import { mat, caixaRedonda, texturaChiado } from './modelos.js';
+import { mat, caixaRedonda, texturaChiado, mAmareloAviso, botaoLado, parafusos, respiro } from './modelos.js';
 
 const cap = (r, c, s = 10) => new THREE.CapsuleGeometry(r, c, 4, s);
 const cil = (r1, r2, h, s = 12) => new THREE.CylinderGeometry(r1, r2, h, s);
@@ -79,6 +79,10 @@ export function criarTVManEspadachim() {
     bocas.push(new THREE.Vector3(lado * 0.78, 1.45 + 1.36 + 0.42, -0.52).multiplyScalar(E));
   }
 
+  // detalhes no padrão da capa: placas amarelas, respiros e parafusos
+  tronco.add(malha(caixaRedonda(0.4, 0.1, 0.06, 0.02, 2), mAmareloAviso(), 0, 0.5, -0.3));
+  for (const lado of [-1, 1]) { const r = respiro(0.08, mArm2, mJunta); r.position.set(lado * 0.42, 0.84, -0.33); tronco.add(r); const bt = botaoLado(0.14, lado, mArm, mAmareloAviso()); bt.position.set(lado * 1.13, 1.32, -0.12); tronco.add(bt); }
+
   // cabeça: TV de armadura, tela roxa com chiado e olhos bravos
   const cabeca = new THREE.Group(); cabeca.position.set(0, 2.16, 0.02); tronco.add(cabeca);
   cabeca.add(malha(caixaRedonda(1.08, 0.8, 0.7, 0.09), mArm), malha(caixaRedonda(1.14, 0.1, 0.74, 0.04), mArm2, 0, 0.4, 0),
@@ -91,6 +95,8 @@ export function criarTVManEspadachim() {
   for (const lado of [-1, 1]) {                                     // chifres de metal, um de cada lado
     const ch = malha(new THREE.ConeGeometry(0.07, 0.46, 7), mAco, lado * 0.52, 0.56, 0.05); ch.rotation.z = -lado * 0.5; cabeca.add(ch);
   }
+  for (const lado of [-1, 1]) { const b = botaoLado(0.13, lado, mArm2, mAmareloAviso()); b.position.set(lado * 0.57, 0, 0); cabeca.add(b); }
+  cabeca.add(parafusos([[-0.48, 0.3, -0.35], [0.48, 0.3, -0.35], [-0.48, -0.34, -0.35], [0.48, -0.34, -0.35]], 0.026, mAco));
   cabeca.add(malha(caixaRedonda(0.5, 0.36, 0.26, 0.08), mArm, 0, 0, 0.42));      // tubo de imagem atrás
 
   const braco = (lado, comEspada) => {

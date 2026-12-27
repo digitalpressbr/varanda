@@ -8,13 +8,14 @@ import { entrada, montarControles, lerMovimento, soltarTudo, tocaTela } from './
 import { criarMundo } from './mundo.js';
 import * as instalar from './instalar.js';
 import * as rank from './ranking.js';
-import { criarCameraman, armarAliado, criarDrone, criarTVManRoxo, criarMaosAK, criarPunhoFechado, mat, texturaBola } from './modelos.js';
+import { criarCameraman, armarAliado, criarDrone, criarTVManRoxo, criarMaosAK, criarPunhoFechado, mat, texturaBola, texturaMira } from './modelos.js';
 import { criarTanque, criarAK } from './realista.js';
-import { criarSerra, criarCameramanPrivada, criarDesentupidor } from './modelos2.js';
+import { criarSerra, criarCameramanPrivada, abrirBracoPrivada, criarDesentupidor } from './modelos2.js';
 import { criarSoldado, criarTiroLaser, criarCaixaSomGigante, criarFio, geoOnda, materialOnda } from './modelos3.js';
 import { criarTVManCabeca, criarMiraTorreta } from './modelos4.js';
 import { criarTVManEspadachim } from './modelos5.js';
-import { criarLoboRobo, criarUrsoRobo, criarYeti } from './modelos6.js';
+import { criarYeti } from './modelos6.js';
+import { criarLoboRobo, criarUrsoRobo, animarBicho } from './lobo.js';
 import { criarGiganteLanternas, criarMarcaSoco } from './modelos7.js';
 import { criarClima } from './clima.js';
 import { tex } from './texturas.js';
@@ -93,8 +94,11 @@ function posicionarSol() {
 }
 // manchas escuras no chão para quando as sombras de verdade estão desligadas
 const blobs = [];
-const gBlob = new THREE.CircleGeometry(1, 20); gBlob.rotateX(-Math.PI / 2);
-const mBlob = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false });
+const gBlob = new THREE.PlaneGeometry(2.5, 2.5); gBlob.rotateX(-Math.PI / 2);
+const mBlob = new THREE.MeshBasicMaterial({ color: 0x0a1020, transparent: true, opacity: 0.4, depthWrite: false, alphaMap: (() => {      // sombra de contato macia, sem borda marcada
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+  g.addColorStop(0, '#fff'); g.addColorStop(0.45, '#999'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+})() });
 function criarBlob(alvo, r) { const m = new THREE.Mesh(gBlob, mBlob); m.scale.setScalar(r); cena.add(m); blobs.push({ m, alvo, r }); }
 // reflexo do céu nos metais (robôs, arma, tanque)
 let ambienteFeito = false, texAmbiente = null;
@@ -1130,7 +1134,7 @@ function criarInimigo(x, z, classe, arv) {
   const serra = classe === 'serra';
   const g = serra ? criarSerra() : criarDrone();
   let telaMat = null;
-  if (!serra) { telaMat = new THREE.MeshBasicMaterial({ color: 0x3cff9a, map: tex.telaTV() }); g.userData.tela.material = telaMat; }
+  if (!serra) { telaMat = new THREE.MeshBasicMaterial({ color: 0x3cff9a, map: texturaMira() }); g.userData.tela.material = telaMat; }
   g.position.set(x, 5 + Math.random() * 2, z);
   cena.add(g); sombra(g);
   const ini = fase.inimigos;
@@ -1318,6 +1322,11 @@ function atualizarDrones(dt) {
     }
     d.pos.addScaledVector(d.vel, dt);
     d.pos.y = THREE.MathUtils.clamp(d.pos.y, 0.9, 7) + Math.sin(d.bob) * 0.004;
+    mundo.desviar(d.pos, d.classe === 'serra' ? 0.62 : 0.55, d.pos.y - 0.45);
+    if (!jog.noTanque) {                                                  // o voador encosta e passa ao lado: não entra na câmera
+      const ex = d.pos.x - jog.pos.x, ez = d.pos.z - jog.pos.z, ed = Math.hypot(ex, ez) || 0.01, livre = d.classe === 'serra' ? 1.05 : 0.95;
+      if (ed < livre) { d.pos.x = jog.pos.x + ex / ed * livre; d.pos.z = jog.pos.z + ez / ed * livre; }
+    }
     if (d.classe === 'serra') {
       if (d.estado === 'rasante') d.g.rotation.y = Math.atan2(-d.vel.x, -d.vel.z); else d.g.rotation.y = Math.atan2(-dx, -dz);
       d.g.rotation.z = THREE.MathUtils.clamp(-d.vel.x * 0.03, -0.3, 0.3);
@@ -1325,7 +1334,7 @@ function atualizarDrones(dt) {
     } else {
       d.g.rotation.y = Math.atan2(-dx, -dz);
       d.g.rotation.z = -d.vel.x * 0.03;
-      u.anel.rotation.z += dt * 8;
+      u.anel.rotation.y += dt * 8;
       if (d.flash > 0) { d.flash -= dt; d.telaMat.color.set(0xffffff); }
     }
   }
@@ -1377,6 +1386,7 @@ function atualizarTirosInimigos(dt) {
 }
 
 // ---------------------------------------------------------------- chefe
+const RAIO_CHEFE = { privada: 1.25, caixaSom: 1.35, lanternas: 1.4, cabeca: 0.95, espadachim: 1.0 };      // largura do corpo contra as pedras
 function atualizarChefe(dt) {
   const c = chefe, A = D.arena, cd = fase.chefeDados;
   if (c.estado === 'derrotado') {
@@ -1876,9 +1886,11 @@ function logicaPrivada(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist) {
   c.pos.y += (alturaVoo - c.pos.y) * Math.min(1, dt * (c.estado === 'esfriando' ? 2.6 : 2.2));
   u.braçoD.rotation.x += (bD - u.braçoD.rotation.x) * Math.min(1, dt * 16);
   u.braçoE.rotation.x += (bE - u.braçoE.rotation.x) * Math.min(1, dt * 16);
+  abrirBracoPrivada(u.braçoD, 1); abrirBracoPrivada(u.braçoE, -1);
   u.lenteMat.color.set(lente);
   if (c.flash > 0) { c.flash -= dt; u.lenteMat.color.set(0xffffff); }
   const ligado = c.estado !== 'esfriando';
+  if (u.canelas) u.canelas.forEach((c, i) => { c.rotation.x = -0.05 + Math.sin(agora * 2.1 + i * 1.9) * 0.1 - (andou > 2 ? 0.12 : 0); });      // canelas balançando para fora do vaso
   for (const j of u.jatos) { j.visible = ligado; j.scale.y = 0.8 + Math.random() * 0.5; }
   // inclina para o lado em que está voando, como uma moto
   u.corpo.rotation.z += ((andou > 2 ? 0.16 : 0) * Math.sign(Math.sin(agora * 0.7)) + Math.sin(agora * 1.7) * 0.04 - u.corpo.rotation.z) * Math.min(1, dt * 4);
@@ -2311,6 +2323,15 @@ function logicaLanternas(c, dt, A, naArena, alvoX, alvoZ, dx, dz, dist) {
 }
 const _corA = new THREE.Color(), _corB = new THREE.Color();
 
+// quem salta, passa voando ou investe contra o jogador passa AO LADO dele: o desenho abre para o lado em volta da
+// câmera e nunca atravessa a tela. A posição que vale para tiro e dano continua a mesma.
+function passarAoLado(d, fx, fz, largo, comprido) {
+  if (jog.noTanque) { d.abre = 0; return; }
+  const rx = d.pos.x - jog.pos.x, rz = d.pos.z - jog.pos.z, ao = rx * fx + rz * fz, lx = -fz, lz = fx, la = rx * lx + rz * lz;
+  if (Math.abs(ao) > comprido + 1.5) d.ladoP = 0; else if (!d.ladoP) d.ladoP = Math.abs(la) > 0.08 ? Math.sign(la) : (d.lado || 1);
+  const k = 1 - (ao / comprido) ** 2, quer = k > 0 ? largo * Math.sqrt(k) : 0, sobra = d.ladoP ? quer - la * d.ladoP : 0, emp = sobra > 0 && quer > 0 ? sobra * d.ladoP : 0;
+  d.g.position.x = d.pos.x + lx * emp; d.g.position.z = d.pos.z + lz * emp;
+}
 function atualizarBicho(d, dt, alvo, dx, dz, dist) {
   const u = d.g.userData, cfg = d.cfg, lobo = d.classe === 'lobo', corpo = lobo ? 0.6 : 1.05;
   const agora = performance.now() * 0.001;
@@ -2404,20 +2425,10 @@ function atualizarBicho(d, dt, alvo, dx, dz, dist) {
   const rumo = olhar ? Math.atan2(-dx, -dz) : Math.atan2(-d.dirx, -d.dirz);
   d.yaw += volta(rumo - d.yaw) * Math.min(1, dt * (lobo ? 10 : 5));
   d.g.rotation.y = d.yaw;
-  // pernas: galope (as da frente juntas, as de trás juntas) na corrida; passo cruzado andando devagar
-  const corre = andou > (lobo ? 5 : 6), amp = Math.min(1, andou / (lobo ? 6 : 3.5)) * (lobo ? 0.75 : 0.5);
-  d.passo += Math.min(andou, 16) * dt * (lobo ? 1.5 : 1.05);
-  for (const p of u.pernas) {
-    const fase0 = corre ? (p.frente ? 0 : 2.6) + (p.lado > 0 ? 0.35 : 0) : (p.frente === (p.lado > 0) ? 0 : Math.PI);
-    let alvoQ = Math.sin(d.passo + fase0) * amp, alvoJ = -Math.max(0, Math.cos(d.passo + fase0)) * amp * 1.1;
-    if (d.estado === 'bote') { alvoQ = p.frente ? 0.9 : -0.8; alvoJ = p.frente ? -0.3 : 0.2; }
-    if (agachar) { alvoQ = p.frente ? 0.35 : -0.3; alvoJ = p.frente ? -0.7 : 0.6; }
-    if (d.erguido > 0.3 && p.frente && !lobo) { alvoQ = 0.5 + Math.sin(agora * 9 + p.lado) * 0.25; alvoJ = -0.5; }       // patas da frente no ar
-    p.q.rotation.x += (alvoQ - p.q.rotation.x) * Math.min(1, dt * 14);
-    p.j.rotation.x += (alvoJ - p.j.rotation.x) * Math.min(1, dt * 14);
-  }
-  u.corpo.rotation.x += ((lobo ? d.erguido * 0.5 : d.erguido * 0.95) - (agachar && !lobo ? 0.12 : 0) - u.corpo.rotation.x) * Math.min(1, dt * 10);
-  u.fig.position.y = d.alto - agachar * (lobo ? 0.14 : 0.1) + Math.abs(Math.sin(d.passo)) * amp * (lobo ? 0.07 : 0.05);
+  // esqueleto: trote, galope, agachada, bote do lobo e o urso em pé. As patas pisam sempre no chão.
+  animarBicho(d.g, dt, { v: d.estado === 'bote' ? 0 : andou, agachar: agachar > 0, bote: d.estado === 'bote' ? 1 - d.t / d.tTotal : null, erguer: lobo ? 0 : d.erguido, yaw: d.yaw, dist, dano: Math.max(0, d.flash || 0) * 4 });
+  u.fig.position.y = d.alto;
+  passarAoLado(d, -Math.sin(d.yaw), -Math.cos(d.yaw), lobo ? 1.0 : 1.35, lobo ? 2.6 : 3.4);
 }
 function dispararLaser(d, dist) {
   const u = d.g.userData, cfg = d.cfg;
@@ -3196,6 +3207,7 @@ function atualizar(dt) {
   atualizarAliado(dt);
   atualizarDrones(dt);
   atualizarChefe(dt);
+  if (chefe.ativo && chefe.estado !== 'derrotado' && chefe.estado !== 'entrada') { mundo.desviar(chefe.pos, RAIO_CHEFE[fase.chefeTipo] || 0.95, chefe.pos.y); chefe.g.position.x = chefe.pos.x; chefe.g.position.z = chefe.pos.z; }
   atualizarOndasSom(dt);
   atualizarFio(dt);
   atualizarProjeteis(dt);

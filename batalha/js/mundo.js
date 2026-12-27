@@ -5,6 +5,7 @@ import { tex } from './texturas.js';
 import { tocar, fogo as somFogo } from './som.js';
 import { municaoDaFase } from './config.js';
 import { geoRaio, criarJipeCapotado } from './modelos4.js';
+import { relogio, carregarPinturas, materialPedra, materialFolhas, plantar, recortarUV, texturaFolha, pecaDe, ceuPintado, malhaCeu, mataDoHorizonte, criarAr, feixesENevoa, materialAgua } from './pintura.js';
 
 const c = (x, z, r) => ({ t: 'c', ax: x, az: z, bx: x, bz: z, r });
 const s = (ax, az, bx, bz, r) => ({ t: 's', ax, az, bx, bz, r });
@@ -375,8 +376,8 @@ function planosCruzados(n, largura, altura, yBase, opc = {}) {
 }
 
 // pedra com forma irregular (esfera amassada por ondas)
-function geoPedra(seed = 1) {
-  const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3();
+function geoPedra(seed = 1, det = 2) {
+  const g = new THREE.IcosahedronGeometry(1, det), p = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const k = 1 + 0.16 * Math.sin(v.x * 3.1 + seed) * Math.cos(v.z * 2.7 + seed * 2) + 0.1 * Math.sin(v.y * 5.3 + seed * 3) + 0.07 * Math.sin((v.x + v.z) * 7.1);
@@ -384,6 +385,10 @@ function geoPedra(seed = 1) {
     p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals();
+  // cantos macios: junta as normais dos pontos que estão no mesmo lugar e guarda um pouco da quina
+  const nor = g.attributes.normal, soma = new Map(), ch = i => Math.round(p.getX(i) * 500) + ',' + Math.round(p.getY(i) * 500) + ',' + Math.round(p.getZ(i) * 500);
+  for (let i = 0; i < p.count; i++) { const k = ch(i), a = soma.get(k) || [0, 0, 0]; a[0] += nor.getX(i); a[1] += nor.getY(i); a[2] += nor.getZ(i); soma.set(k, a); }
+  for (let i = 0; i < p.count; i++) { const a = soma.get(ch(i)), L = Math.hypot(...a) || 1; v.set(a[0] / L * 0.72 + nor.getX(i) * 0.28, a[1] / L * 0.72 + nor.getY(i) * 0.28, a[2] / L * 0.72 + nor.getZ(i) * 0.28).normalize(); nor.setXYZ(i, v.x, v.y, v.z); }
   return g;
 }
 
@@ -396,12 +401,27 @@ export function criarMundo(cena, fase, qualidade) {
     desenho: D, arena: D.arena, objetos: new THREE.Group(),
   };
   cena.add(mundo.objetos);
+  carregarPinturas(!!cen.neve);
 
   // distância (com sinal) até a área andável: < 0 = dentro
   mundo.distCaminho = (x, z) => {
     let m = Infinity;
     for (const f of mundo.formas) { pontoNoSegmento(x, z, f, _q); const d = Math.hypot(x - _q.x, z - _q.z) - f.r; if (d < m) m = d; }
     return m;
+  };
+
+  // quem voa ou é grande demais para o "limitar" também não entra em pedra, tronco nem jipe: escorrega em volta.
+  // yBase é a altura da parte de baixo do corpo: por cima da pedra ele passa livre.
+  mundo.desviar = (p, raio, yBase) => {
+    for (const o of mundo.obstaculos) {
+      if (!o.ativo || o.t !== 'c') continue;
+      let r = o.r;
+      if (o.pedra) { const k = (Math.max(yBase, o.r * 0.4) - o.r * 0.4) / (o.r * 1.5); if (k >= 1) continue; r = o.r * 1.12 * Math.sqrt(1 - k * k); }
+      else if (yBase > (o.alt || 9)) continue;
+      const dx = p.x - o.ax, dz = p.z - o.az, d = Math.hypot(dx, dz) || 0.001, falta = r + raio - d;
+      if (falta <= 0) continue;
+      const lado = Math.sign(dx + dz) || 1; p.x += dx / d * falta - dz / d * falta * 0.25 * lado; p.z += dz / d * falta + dx / d * falta * 0.25 * lado;
+    }
   };
 
   // mantém um corpo de raio "e" dentro dos caminhos e fora dos obstáculos
@@ -484,23 +504,22 @@ export function criarMundo(cena, fase, qualidade) {
     cupula.renderOrder = -10; ceu.add(cupula); mundo.cupula = cupula;
     mundo.corHorizonte = corHor.clone().lerp(new THREE.Color(cen.nevoa), 0.35);
     const mSol = new THREE.SpriteMaterial({ map: texturaBola(), color: 0xfff1c8, fog: false, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
-    const sol = new THREE.Sprite(mSol); sol.position.set(48, 62, 30).normalize().multiplyScalar(125); sol.scale.setScalar(26); sol.renderOrder = -9; ceu.add(sol);
-    const halo = new THREE.Sprite(mSol.clone()); halo.material.opacity = 0.35; halo.position.copy(sol.position); halo.scale.setScalar(90); halo.renderOrder = -9; ceu.add(halo);
+    const sol = new THREE.Sprite(mSol); sol.position.set(48, 62, 30).normalize().multiplyScalar(125); sol.scale.setScalar(15); sol.renderOrder = -9; ceu.add(sol);
+    const halo = new THREE.Sprite(mSol.clone()); halo.material.opacity = 0.3; halo.position.copy(sol.position); halo.scale.setScalar(80); halo.renderOrder = -9; ceu.add(halo);
     const mNuvem = new THREE.SpriteMaterial({ map: tex.nuvem(), fog: false, depthWrite: false, transparent: true, opacity: 0.92, toneMapped: false });
     for (let i = 0; i < qualidade.nuvens; i++) {
       const n = new THREE.Sprite(mNuvem), a = rnd() * 6.28, y = 24 + rnd() * 46;
       n.position.set(Math.cos(a) * 118, y, Math.sin(a) * 118);
       const l = 46 + rnd() * 52; n.scale.set(l, l * 0.42, 1); n.renderOrder = -8; ceu.add(n);
     }
-    // céu de foto: quando carrega, entra no lugar do céu desenhado (o sol da foto já está na direção da luz do jogo)
+    mundo.horizonteMata = mataDoHorizonte(cena, { neve: !!cen.neve, tom: mata.tom }); ceu.add(mundo.horizonteMata);
+    // céu pintado: quando carrega, entra no lugar do céu desenhado (o sol da foto já está na direção da luz do jogo)
     if (cen.ceuFoto) {
       mundo.corHorizonte = new THREE.Color(cen.ceuFoto.horizonte);
-      tex.ceuFoto(t => {
+      ceuPintado(t => {
         if (!ceu.parent) return;                                  // a fase já foi trocada
-        const gf = new THREE.SphereGeometry(134, 40, 20); gf.scale(-1, 1, 1);
-        const foto = new THREE.Mesh(gf, new THREE.MeshBasicMaterial({ map: t, color: cen.ceuFoto.tom ?? 0xffffff, fog: false, depthWrite: false, toneMapped: false }));
-        foto.renderOrder = -10;
-        for (const o of [...ceu.children]) ceu.remove(o);
+        const foto = malhaCeu(t, cen.ceuFoto.tom ?? 0xffffff);
+        for (const o of [...ceu.children]) if (o !== sol && o !== halo && o !== mundo.horizonteMata) ceu.remove(o);
         ceu.add(foto); mundo.cupula = foto;
         if (mundo.aoTrocarCeu) mundo.aoTrocarCeu();
       });
@@ -528,23 +547,24 @@ export function criarMundo(cena, fase, qualidade) {
   chaoGeo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
   chaoGeo.computeVertexNormals();
   const tGrama = cen.neve ? tex.neve() : tex.grama(), tTerra = cen.neve ? tex.nevePisada() : tex.terra();
-  tGrama.repeat.set(W / 7, H / 7); tGrama.anisotropy = tTerra.anisotropy = qualidade.anisotropia;
+  tGrama.repeat.set(W / 5.5, H / 5.5); tGrama.anisotropy = tTerra.anisotropy = qualidade.anisotropia;
   const mChao = new THREE.MeshLambertMaterial({ vertexColors: true, map: tGrama, color: cen.tomChao ?? 0xffffff });
   mChao.onBeforeCompile = sh => {
     sh.uniforms.mapaTerra = { value: tTerra };
-    sh.uniforms.fatorLonge = { value: cen.neve ? new THREE.Vector2(0.8, 0.24) : new THREE.Vector2(0.62, 1.5) };
-    sh.fragmentShader = 'uniform sampler2D mapaTerra;\nuniform vec2 fatorLonge;\n' + sh.fragmentShader
+    sh.uniforms.fatorLonge = { value: cen.neve ? new THREE.Vector2(0.8, 0.24) : new THREE.Vector2(0.62, 2.1) };
+    sh.fragmentShader = '#define TERRA_CLARA ' + (cen.neve ? '0.42' : '2.4') + '\n#define TERRA_LUZ ' + (cen.neve ? '1.0' : '1.3') + '\nuniform sampler2D mapaTerra;\nuniform vec2 fatorLonge;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', '')
       .replace('#include <map_fragment>', `
         vec4 corGrama = texture2D( map, vMapUv );
         vec4 corLonge = texture2D( map, vMapUv * 0.19 );                 // amostra grande: quebra a repetição do capim
         corGrama.rgb *= fatorLonge.x + corLonge.g * fatorLonge.y;
-        vec4 corTerra = texture2D( mapaTerra, vMapUv * 1.6 );
-        float caminho = smoothstep( 0.3, 0.7, vColor.r + ( corTerra.g - 0.4 ) * 0.6 );
-        diffuseColor *= mix( corGrama, corTerra, caminho );
+        vec4 corTerra = texture2D( mapaTerra, vMapUv * 1.25 );
+        corTerra.rgb *= 0.72 + texture2D( mapaTerra, vMapUv * 0.23 ).g * TERRA_CLARA;
+        float caminho = smoothstep( 0.36, 0.64, vColor.r + ( corGrama.g - 0.16 ) * - 0.9 );
+        diffuseColor *= mix( corGrama * vec4( vec3( 1.3 ), 1.0 ), vec4( pow( corTerra.rgb, vec3( 0.86 ) ) * TERRA_LUZ, 1.0 ), caminho );
         diffuseColor.rgb *= vColor.g * ( 1.0 - vColor.b * 0.16 );`);
   };
-  mChao.customProgramCacheKey = () => 'chaoFloresta2';
+  mChao.customProgramCacheKey = () => 'chaoPintado' + !!cen.neve;
   mundo.matChao = mChao;
   const chao = new THREE.Mesh(chaoGeo, mChao);
   chao.receiveShadow = true;
@@ -581,15 +601,8 @@ export function criarMundo(cena, fase, qualidade) {
   }
   const tCasca = tex.casca();
   const mTronco = new THREE.MeshLambertMaterial({ map: tCasca });
-  const mTroncoPinho = new THREE.MeshLambertMaterial({ map: tex.cascaPinho() });
-  const texPinho = cen.neve ? tex.pinheiroNeve() : tex.pinheiroInteiro(), texCopa = cen.neve ? tex.copaNeve() : tex.copaInteira();
-  const mPinho = new THREE.MeshLambertMaterial({ map: texPinho, alphaTest: 0.42 });
-  const mCopa = new THREE.MeshLambertMaterial({ map: texCopa, alphaTest: 0.42 });
-  const gTroncoPinho = new THREE.CylinderGeometry(0.11, 0.3, 4.4, 8, 1, true); gTroncoPinho.translate(0, 2.2, 0);
-  const gTroncoCopa = new THREE.CylinderGeometry(0.2, 0.36, 4.0, 8, 1, true); gTroncoCopa.translate(0, 2.0, 0);
-  for (const g of [gTroncoPinho, gTroncoCopa]) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 1, u.getY(i) * 2.2); }
-  const gPinho = planosCruzados(qualidade.planosArvore, 4.8, 9.2, 0.9);
-  const gCopa = planosCruzados(qualidade.planosArvore, 6.8, 6.8, 2.2, { inclinado: 0.12 });
+  const folhaArv = cen.neve ? 'arvores_neve' : 'arvores';
+  const mArvore = materialFolhas(folhaArv, { vento: 0.016 });
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v4 = new THREE.Vector3(), e4 = new THREE.Vector3();
   const cor = new THREE.Color();
   function instanciar(geo, material, lista, corFn, opc = {}) {
@@ -611,25 +624,23 @@ export function criarMundo(cena, fase, qualidade) {
   }
   // a cor de cada árvore só clareia ou escurece um pouco a textura (umas mais secas, outras mais novas)
   const tm = mata.tom || [1, 1, 1], tc = mata.capim || [1, 1, 1];           // cada fase tem a sua mata: mais verde, mais seca...
-  const tom = p => cor.setRGB((0.7 + p.cor * 0.26) * tm[0], (0.66 + ((p.cor * 7) % 1) * 0.2) * tm[1], (0.6 + ((p.cor * 3) % 1) * 0.2) * tm[2]);
+  const tom = p => cor.setRGB((0.92 + p.cor * 0.26) * tm[0], (0.94 + ((p.cor * 7) % 1) * 0.2) * tm[1], (0.88 + ((p.cor * 3) % 1) * 0.2) * tm[2]);
   const FAIXA = 45;
   const faixas = new Map();
   for (const p of pontos) { const k = Math.floor((30 - p.z) / FAIXA); if (!faixas.has(k)) faixas.set(k, []); faixas.get(k).push(p); }
+  // gerador separado só para os enfeites: a posição das coisas que valem no jogo não muda
+  let sem2 = 4711; const enf = () => { sem2 = (sem2 * 16807) % 2147483647; return (sem2 - 1) / 2147483646; };
+  const ALT = [10.2, 12.4, 9.4, 9.8];                                     // altura de cada tipo: abeto, pinheiro, copada, bétula
   for (const lista of faixas.values()) {
-    const pin = lista.filter(p => p.tipo === 0), cop = lista.filter(p => p.tipo === 1);
-    instanciar(gTroncoPinho, mTroncoPinho, pin, null, { sombra: true });
-    instanciar(gTroncoCopa, mTronco, cop, null, { sombra: true });
-    instanciar(gPinho, mPinho, pin, tom, { sombra: true });
-    instanciar(gCopa, mCopa, cop, tom, { sombra: true });
+    mundo.objetos.add(plantar(mArvore, folhaArv, lista.map(p => {
+      const peca = p.tipo === 0 ? (enf() < 0.62 ? 0 : 1) : (enf() < 0.66 ? 2 : 3);
+      return { x: p.x, y: p.y - 0.1, z: p.z, alt: ALT[peca] * (0.72 + p.h * 0.32), peca, cor: tom(p).clone(), espelho: enf() < 0.5, largo: 0.94 + enf() * 0.2 };
+    }), true));
   }
   mundo.qtdArvores = pontos.length;
 
   // ---------------- capim, moitas e flores na beira do caminho
   {
-    const gCapim = planosCruzados(2, 0.95, 0.62, 0, { normalCima: 1.6 });
-    const mCapim = new THREE.MeshLambertMaterial({ map: tex.capim(), alphaTest: 0.35 });
-    const gMoita = planosCruzados(3, 1.7, 1.35, -0.12, { inclinado: 0.25 });
-    const mMoita = new THREE.MeshLambertMaterial({ map: tex.folhagem(), alphaTest: 0.4 });
     const capim = [], moitas = [], flores = [];
     let tent = 0;
     const qtdCapim = cen.neve ? Math.round(qualidade.grama * 0.28) : qualidade.grama;
@@ -645,12 +656,21 @@ export function criarMundo(cena, fase, qualidade) {
       if (d > 0.9 && rnd() < 0.085) moitas.push({ x: px + 0.6, z: pz - 0.4, y, h: 0.6 + rnd() * 0.7, cor: rnd() });
       if (!cen.neve && d > -0.4 && rnd() < 0.05) flores.push({ x: px + 0.3, z: pz + 0.3, y: y + 0.3, h: 0.8 + rnd() * 0.6, cor: rnd() });
     }
-    const FG = 60, fg = new Map();
-    for (const p of capim) { const k = Math.floor((30 - p.z) / FG); if (!fg.has(k)) fg.set(k, []); fg.get(k).push(p); }
-    for (const lista of fg.values()) instanciar(gCapim, mCapim, lista, p => cor.setRGB((0.78 + p.cor * 0.3) * tc[0], (0.68 + p.cor * 0.24) * tc[1], (0.5 + p.cor * 0.22) * tc[2]));
-    instanciar(gMoita, mMoita, moitas, tom, { sombra: true });
-    const paleta = [0xf2d23c, 0xe77aa6, 0xf4f1e6, 0xb48be6];
-    instanciar(new THREE.SphereGeometry(0.06, 6, 5), new THREE.MeshLambertMaterial({ color: 0xffffff }), flores, p => cor.set(paleta[(p.cor * 4) | 0]));
+    const mPlanta = materialFolhas('plantas', { vento: 0.05, corte: 0.36, neve: cen.neve ? 0.85 : 0 });
+    const FG = 45, fg = new Map(), por = p => { const k = Math.floor((30 - p.z) / FG); if (!fg.has(k)) fg.set(k, []); fg.get(k).push(p); };
+    const corCapim = p => cor.setRGB((0.95 + p.cor * 0.3) * tc[0], (0.95 + p.cor * 0.24) * tc[1], (0.9 + p.cor * 0.22) * tc[2]).clone();
+    for (const p of capim) {
+      const s = enf(), d = mundo.distCaminho(p.x, p.z), fora = d > 0.7;
+      let peca = s < 0.5 ? 0 : 1, alt = peca ? 0.24 + p.h * 0.2 : 0.3 + p.h * 0.3;
+      if (fora && s > 0.8 && s < 0.9) { peca = 2; alt = 0.6 + p.h * 0.35; }                       // samambaia
+      else if (fora && s > 0.985) { peca = 8; alt = 0.24 + p.h * 0.12; }                          // cogumelos
+      else if (fora && d > 1.6 && s > 0.955) { peca = 5; alt = 1.1 + p.h * 0.9; }                 // muda de pinheiro
+      if (!fora) alt *= 0.62;                                                                    // dentro do caminho o capim é baixo: não tapa a visão
+      por({ x: p.x, z: p.z, y: p.y - 0.03, alt, peca, cor: corCapim(p), espelho: enf() < 0.5 });
+    }
+    for (const p of moitas) { const peca = p.cor < 0.55 ? 3 : 4; por({ x: p.x, z: p.z, y: p.y - 0.08, alt: (peca === 3 ? 1.35 : 1.0) * (0.45 + p.h * 0.6), peca, cor: corCapim(p), espelho: enf() < 0.5 }); }
+    for (const p of flores) por({ x: p.x, z: p.z, y: p.y - 0.33, alt: 0.3 + p.h * 0.2, peca: p.cor < 0.55 ? 6 : 7, cor: new THREE.Color(1.1, 1.1, 1.1), espelho: enf() < 0.5 });
+    for (const lista of fg.values()) mundo.objetos.add(plantar(mPlanta, 'plantas', lista, false));
   }
 
   // pedras na beira do caminho (enfeite) e pedras de proteção (bloqueiam)
@@ -666,22 +686,21 @@ export function criarMundo(cena, fase, qualidade) {
   }
   const gPedra = geoPedra(1.7);
   const tPedra = tex.pedra();
-  const mPedra = new THREE.MeshLambertMaterial({ map: tPedra });
-  const mPedraGrande = new THREE.MeshStandardMaterial({ map: tPedra, normalMap: tex.pedraRelevo(), roughness: 0.92, metalness: 0 });
-  instanciar(gPedra, mPedra, pedrasEnfeite, p => cor.setRGB(0.8 + p.cor * 0.3, 0.8 + p.cor * 0.3, 0.8 + p.cor * 0.28), { sombra: true, recebe: true });
+  const mPedra = materialPedra(!!cen.neve), mPedraGrande = materialPedra(!!cen.neve, { escala: 0.55 });
+  instanciar(gPedra, mPedra, pedrasEnfeite, p => cor.setRGB(0.92 + p.cor * 0.3, 0.92 + p.cor * 0.3, 0.92 + p.cor * 0.28), { sombra: true, recebe: true });
   D.pedras.forEach((p, i) => {
-    const m = new THREE.Mesh(geoPedra(3 + i * 2.3), mPedraGrande);
+    const m = new THREE.Mesh(geoPedra(3 + i * 2.3, 6), mPedraGrande);
     m.position.set(p.x, p.r * 0.4, p.z); m.scale.set(p.r * 1.15, p.r * 1.5, p.r * 1.15); m.rotation.y = p.x;
     m.castShadow = true; m.receiveShadow = true;
     mundo.objetos.add(m);
-    mundo.obstaculos.push({ t: 'c', ax: p.x, az: p.z, bx: p.x, bz: p.z, r: p.r, ativo: true });
+    mundo.obstaculos.push({ t: 'c', ax: p.x, az: p.z, bx: p.x, bz: p.z, r: p.r, ativo: true, pedra: true });
   });
 
   // ---------------- árvores grossas e velhas: ficam dentro do caminho, dá para dar a volta nelas e os tiros param no tronco
   mundo.troncos = [];
   if ((D.arvoresGrossas || []).length) {
-    const mCopaG = mCopa.clone(); mCopaG.color.setRGB(tm[0] * 0.78, tm[1] * 0.78, tm[2] * 0.78);
-    const gCopaG = planosCruzados(Math.max(3, qualidade.planosArvore), 12.5, 9.5, 4.4, { inclinado: 0.1 });
+    const mCopaG = new THREE.MeshLambertMaterial({ map: texturaFolha(folhaArv), alphaTest: 0.42 }); mCopaG.color.setRGB(tm[0], tm[1], tm[2]);
+    const gCopaG = recortarUV(planosCruzados(Math.max(4, qualidade.planosArvore + 1), 11.5, 8.6, 4.6, { inclinado: 0.1 }), folhaArv, 2, 0.3);
     const esticar = (g, kx, ky) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * kx, u.getY(i) * ky); return g; };
     D.arvoresGrossas.forEach((a, i) => {
       const r = a.r || 0.62, alt = 7.4 + (i % 3) * 0.5;
@@ -724,8 +743,8 @@ export function criarMundo(cena, fase, qualidade) {
     const tMat = new THREE.MeshLambertMaterial({ map: tex.cascaPinho() });
     const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.5, 7.4, 9, 1, true), tMat);
     tronco.position.y = 3.7;
-    const fMat = new THREE.MeshLambertMaterial({ map: texPinho, alphaTest: 0.42, color: 0xffffff, emissive: 0x000000 });
-    const copa = new THREE.Mesh(planosCruzados(4, 6.2, 11.6, 1.2), fMat);
+    const fMat = new THREE.MeshLambertMaterial({ map: texturaFolha(folhaArv), alphaTest: 0.42, color: 0xffffff, emissive: 0x000000 });
+    const copa = new THREE.Mesh(recortarUV(planosCruzados(4, 6.6, 12.2, 0), folhaArv, 0), fMat);
     tronco.castShadow = copa.castShadow = true;
     giro.add(tronco, copa);
     mundo.objetos.add(g);
@@ -896,7 +915,7 @@ export function criarMundo(cena, fase, qualidade) {
       const b = i * 2; ind.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
     });
     const ga = new THREE.BufferGeometry(); ga.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ga.setIndex(ind); ga.computeVertexNormals();
-    const agua = new THREE.Mesh(ga, new THREE.MeshStandardMaterial({ color: 0x5f8f8c, roughness: 0.1, metalness: 0.35, transparent: true, opacity: 0.84, side: THREE.DoubleSide }));
+    const agua = new THREE.Mesh(ga, materialAgua(0x4a9a9c));
     agua.receiveShadow = true; mundo.objetos.add(agua);
     const P = R.ponte, pl = Math.hypot(P.dx, P.dz), g = new THREE.Group();
     g.position.set(P.x, 0, P.z); g.rotation.y = Math.atan2(P.dx / pl, P.dz / pl);
@@ -947,7 +966,7 @@ export function criarMundo(cena, fase, qualidade) {
     const gAb = new THREE.CylinderGeometry(R, R, L + (T.gelo ? 2.6 : 0), 18, 1, true, Math.PI / 2, Math.PI); gAb.rotateX(Math.PI / 2);      // na caverna os trechos se sobrepõem, para não abrir fresta na curva
     const ab = new THREE.Mesh(gAb, new THREE.MeshLambertMaterial({ map: tAb, color: T.gelo ? 0x8fbfe6 : 0x77736c, emissive: T.gelo ? 0x0c2238 : 0x000000, side: THREE.DoubleSide }));
     ab.receiveShadow = true; g.add(ab);
-    const mTopo = cen.neve ? mPedraGrande.clone() : mPedraGrande; if (cen.neve) mTopo.color.set(0xe6ecf2);
+    const mTopo = mPedraGrande;
     const pedra = (x, y, z, sx, sy, sz, m, semente) => {
       const p = new THREE.Mesh(geoPedra(semente), m); p.position.set(x, y, z); p.scale.set(sx, sy, sz); p.rotation.y = semente * 1.3;
       p.castShadow = true; p.receiveShadow = true; g.add(p);
@@ -1015,7 +1034,8 @@ export function criarMundo(cena, fase, qualidade) {
   // ---------------- marcos de checkpoint (poste com luz)
   mundo.marcos = D.checkpoints.map(cp => {
     const g = new THREE.Group(); g.position.set(cp.x + 4.2, 0, cp.z);
-    if (mundo.distCaminho(cp.x + 4.2, cp.z) < -0.5) g.position.x = cp.x - 4.2;
+    // na beira do caminho mais perto, onde o jogador não passa: ninguém atravessa o poste
+    for (let q = 2.6; q < 16; q += 0.2) { const l = [1, -1].find(i => mundo.distCaminho(cp.x + i * q, cp.z) > -0.3); if (l) { g.position.x = cp.x + l * q; break; } }
     const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.9, 8), mat(0x3a3d42, { metal: 0.7, rugosidade: 0.4 }));
     poste.position.y = 0.95; poste.castShadow = true;
     const luzM = new THREE.MeshBasicMaterial({ color: 0x777777 });
@@ -1024,9 +1044,27 @@ export function criarMundo(cena, fase, qualidade) {
     return { luzM };
   });
 
+  // ---------------- ar vivo: folhas caindo, poeira de luz, raios de sol entre as árvores e névoa rasteira na beira da mata
+  {
+    const feixes = [], nevoa = [], leve = qualidade.planosArvore < 4;
+    for (let z = z1 - 14; z > z0; z -= leve ? 9 : 6.5) {
+      const f = D.formas[(enf() * D.formas.length) | 0]; let lado = enf() < 0.5 ? -1 : 1, x = cx, ok = false;
+      for (let k = 0; k < 40 && !ok; k++) { x = x0 + enf() * (x1 - x0); const d = mundo.distCaminho(x, z); ok = d > 0.4 && d < 3.2; }
+      if (!ok || (mundo.noTunel && mundo.noTunel(x, z))) continue;
+      const y = alturaChao(x, z, 1.5);
+      if (enf() < 0.6) feixes.push({ x, y: y - 0.4, z, l: 1.6 + enf() * 2.2, a: 9 + enf() * 3 });
+      nevoa.push({ x: x + lado * 0.6, y: y - 0.35, z: z + enf() * 3, l: 7 + enf() * 6, a: 1.7 + enf() * 1.2 });
+    }
+    const escura = !!cen.clima, L = cen.luz || {};
+    mundo.brilhos = feixesENevoa({ feixes: escura ? [] : feixes, nevoa, corFeixe: L.sol ?? 0xffeebb, corNevoa: mundo.corHorizonte.clone().lerp(new THREE.Color(0xffffff), 0.35), forca: 0.15, forcaNevoa: cen.neve ? 0.34 : 0.3 });
+    mundo.objetos.add(mundo.brilhos);
+    mundo.ar = criarAr({ neve: !!cen.neve, folhas: leve ? 46 : 80, luzes: escura ? 0 : leve ? 60 : 110 }); mundo.objetos.add(mundo.ar);
+  }
+
   // ---------------- atualização por quadro
   mundo.atualizar = (dt, jog, cam) => {
     if (cam) ceu.position.set(cam.x, 0, cam.z);
+    relogio.value += dt;
     const dist = a => Math.hypot(a.x - jog.x, a.z - jog.z);
     // dispara as bolas de fogo quando o jogador passa do ponto (sempre longe dele)
     if (!mundo.bifDisparada && jog.z < D.bifurcacao.gatilhoZ) { mundo.bifDisparada = true; lancar(mundo.ramoFechado, jog); }

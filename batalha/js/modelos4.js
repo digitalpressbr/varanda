@@ -1,7 +1,7 @@
 // Modelos da fase 4 (próprios, feitos com formas geométricas): jipe capotado, raio da tempestade e o chefe
 // TV Man de Cabeça Destacável (corpo e cabeça são dois modelos separados, porque a cabeça sai voando).
 import * as THREE from 'three';
-import { mat, caixaRedonda, texturaChiado, texturaBola } from './modelos.js';
+import { mat, caixaRedonda, texturaChiado, texturaBola, maoRobo, mAmareloAviso, botaoLado, parafusos, respiro } from './modelos.js';
 import { tex } from './texturas.js';
 
 const cap = (r, c, s = 10) => new THREE.CapsuleGeometry(r, c, 4, s);
@@ -151,7 +151,7 @@ export function criarTVManCabeca() {
   const braco = lado => {
     const b = new THREE.Group(); b.position.set(lado * 0.69, 1.28, 0);
     b.add(malha(esf(0.2, 10), mTerno, 0, 0, 0), malha(cap(0.15, 0.4), mTerno, 0, -0.38, 0), malha(esf(0.13, 10), mMetal, 0, -0.7, 0),
-      malha(cap(0.12, 0.38), mMetal, 0, -1.0, 0), malha(caixaRedonda(0.2, 0.26, 0.24, 0.07), mMetal, 0, -1.36, 0));
+      malha(cap(0.12, 0.38), mMetal, 0, -1.0, 0), maoRobo(0.4, lado, mMetal, mClaro).translateY(-1.22), malha(cil(0.15, 0.15, 0.07, 14), mAmareloAviso(), 0, -0.84, 0));
     const pulso = malha(new THREE.TorusGeometry(0.125, 0.025, 6, 16), luzMat, 0, -1.2, 0); pulso.rotation.x = Math.PI / 2; b.add(pulso);
     tronco.add(b); return b;
   };
@@ -172,6 +172,8 @@ export function criarTVManCabeca() {
   c.add(malha(new THREE.BoxGeometry(0.34, 0.04, 0.02), olhoMat, 0, -0.2, -0.512));                     // boca reta
   for (let i = 0; i < 3; i++) c.add(malha(cil(0.045, 0.045, 0.05, 10), mMoldura, 0.79, -0.18 - i * 0.14, -0.2));   // botões do lado
   for (let i = 0; i < 5; i++) c.add(malha(new THREE.BoxGeometry(0.02, 0.5, 0.42), mMoldura, -0.76, 0.02, -0.22 + i * 0.1));   // grade de ventilação
+  c.add(parafusos([[-0.7, 0.51, -0.45], [0.7, 0.51, -0.45], [-0.7, -0.51, -0.45], [0.7, -0.51, -0.45]], 0.035, mClaro));
+  { const b = botaoLado(0.15, 1, mCaixa, mAmareloAviso()); b.position.set(0.79, 0.2, -0.1); c.add(b); }
   c.add(malha(caixaRedonda(0.9, 0.5, 0.3, 0.1), mCaixa, 0, 0, 0.55));                                   // tubo de imagem atrás
   // antenas
   for (const sx of [-1, 1]) {
