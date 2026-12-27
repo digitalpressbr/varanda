@@ -1,5 +1,6 @@
 // Fundo, pessoa em cena, chuva e relâmpago
 import * as som from './som.js';
+import { mostra } from './vivo.js';
 const $ = id => document.getElementById(id);
 let atual = '', vez = 0, chovendo = false;
 export const foto = l => l === 'casa' || l === 'fuga' ? `img/cena-${l}.webp` : `img/lugar-${l}.webp`;
@@ -7,7 +8,7 @@ export function fundo(lugar, quem, escuro) {
   document.body.classList.toggle('escuro', !!escuro);
   if (lugar !== atual) {
     atual = lugar; const a = $(vez ? 'fundoA' : 'fundoB'), b = $(vez ? 'fundoB' : 'fundoA'); vez = 1 - vez;
-    a.style.backgroundImage = `url(${foto(lugar)})`; a.classList.add('viva'); b.classList.remove('viva');
+    a.style.backgroundImage = `url(${foto(lugar)})`; a.classList.add('viva'); b.classList.remove('viva'); mostra(lugar, a, foto(lugar));
     chovendo = lugar === 'casa'; if (chovendo) quadro();
   }
   const p = $('pessoa'); if (quem) p.style.backgroundImage = `url(img/pessoa-${quem}.webp)`; p.classList.toggle('viva', !!quem);

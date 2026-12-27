@@ -23,7 +23,15 @@ async function toca(nome, vol, repete, tom = 1) {
 }
 const solta = x => { if (!x) return; x.g.gain.cancelScheduledValues(ctx.currentTime); x.g.gain.setTargetAtTime(0, ctx.currentTime, .4); x.s.stop(ctx.currentTime + 2.5); };
 // cada som de fundo chega mais alto, dá o clima e baixa sozinho para este volume (acertado pela altura de cada gravação)
-const FICA = { chuva: .17, sala: .48, cozinha: .8, adega: .25, estufa: .55, relogios: .65, revelacao: .24, garagem: .4, sotao: .2 };
+const FICA = { chuva: .17 };
+// de onde vem cada som do cômodo: [gravação, volume quando se olha para ele, lado em graus, altura em graus, quanto sobra de costas, quanto se ouve na imagem da partida]
+const FONTES = {
+  sala: [['sala', .5, 1, -13, .3, .8], ['fogo', .5, 91, -16, .16, .2], ['vidro', .3, 0, 12, .3, .5]],
+  cozinha: [['geladeira', .3, -73, -2, .3, .7], ['torneira', .24, -1.5, -15, .16, .6], ['vidro', .26, 0, 10, .25, .5]],
+  adega: [['adega', .25], ['vidro', .12, 0, 17, .2, .5]], estufa: [['estufa', .5], ['vidro', .3, 0, 60, .4, .6]],
+  relogios: [['relogios', .66, 3, 0, .5, .85], ['vidro', .3, -80, 2, .2, .5]], revelacao: [['revelacao', .27, -96, 5, .3, .75]],
+  garagem: [['garagem', .42, 50, -20, .35, .85]], sotao: [['sotao', .2], ['vidro', .3, 0, 5, .22, .5]]
+};
 // volume de todo o fundo (ambiente e música): baixa na leitura
 export function leitura(n) { if (n === nivel) return; nivel = n; if (ctx) { fundo.gain.cancelScheduledValues(ctx.currentTime); fundo.gain.setTargetAtTime(n, ctx.currentTime, .5); } }
 // o fundo abre espaço por alguns segundos para o som que o jogador precisa ouvir
@@ -41,10 +49,23 @@ export function calarVoz() { vezVoz++; if (!vozes.length) return; for (const { s
 let pedido = 0;
 export async function ambiente(nome, abertura) {
   if (!ctx || (atual && atual.nome === nome)) return;
-  const n = ++pedido; solta(atual && atual.no); atual = { nome, no: null };
-  if (nome) { const fica = FICA[nome] || .4, no = await toca(nome, abertura ? 1 : Math.min(1, fica * 2), true); if (n !== pedido) return solta(no);
-    atual.no = no; if (no) no.g.gain.setTargetAtTime(fica, ctx.currentTime + (abertura ? 4.5 : 2.5), 1.2); }
+  const n = ++pedido; if (atual) atual.nos.forEach(solta); const eu = atual = { nome, nos: [] }; if (!nome) return;
+  await Promise.all((FONTES[nome] || [[nome, FICA[nome] || .4]]).map(async ([arq, vol, lon, lat, sobra, parado]) => {
+    const no = await toca(arq, abertura ? 1 : Math.min(1, vol * 1.6), true); if (!no) return; if (n !== pedido) return solta(no);
+    no.g.gain.setTargetAtTime(vol, ctx.currentTime + (abertura ? 4.5 : 2.5), 1.2);
+    if (lon !== undefined) { no.v = ctx.createGain(); no.p = ctx.createStereoPanner ? ctx.createStereoPanner() : null; no.g.disconnect(); no.g.connect(no.v); if (no.p) { no.v.connect(no.p); no.p.connect(fundo); } else no.v.connect(fundo); Object.assign(no, { lon, lat, sobra, parado }); }
+    eu.nos.push(no); mira(no, 0);
+  }));
 }
+// para onde o jogador olha no giro de 360 graus (em graus). O som de cada coisa cresce um pouco quando ela está na frente e baixa quando fica de costas. null = imagem parada
+let olho = null;
+export function olhar(o) { olho = o; if (ctx && atual) atual.nos.forEach(no => mira(no, .22)); }
+function mira(no, suave) {
+  if (!no.v) return; let k = no.parado, lado = 0;
+  if (olho) { const G = Math.PI / 180, d = (no.lon - olho.lon) * G, a = no.lat * G, b = olho.lat * G, c = Math.sin(a) * Math.sin(b) + Math.cos(a) * Math.cos(b) * Math.cos(d); k = no.sobra + (1 - no.sobra) * Math.pow((1 + c) / 2, 2.6); k *= 1 + .12 * Math.min(2, (olho.zoom || 1) - 1) * (c > .85 ? 1 : 0); lado = .55 * Math.sin(d); }
+  const t = ctx.currentTime; if (suave) { no.v.gain.setTargetAtTime(k, t, suave); if (no.p) no.p.pan.setTargetAtTime(lado, t, suave); } else { no.v.gain.value = k; if (no.p) no.p.pan.value = lado; }
+}
+export const fontes = () => (atual ? atual.nos : []).map(no => [no.lon, no.v ? +no.v.gain.value.toFixed(3) : 1, no.p ? +no.p.pan.value.toFixed(2) : 0]);
 export async function tema(vol) {
   if (!ctx) return;
   if (!musica) { musica = { v: vol }; musica.no = await toca('musica', musica.v, true); } else { musica.v = vol; if (musica.no) musica.no.g.gain.setTargetAtTime(vol, ctx.currentTime, .8); }

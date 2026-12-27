@@ -11,7 +11,7 @@ export const MOTIVO = {
 // nome, com "em", com "para", som de sempre, som diferente
 export const LUGAR = {
   sala: ['Sala', 'na sala', 'para a sala', 'A TV chia baixinho, como sempre.', 'A TV está em outro canal. Alguém esbarrou no botão.'],
-  cozinha: ['Cozinha', 'na cozinha', 'para a cozinha', 'Só a torneira pingando e a geladeira.', 'Uma panela ainda balança no gancho.'],
+  cozinha: ['Cozinha', 'na cozinha', 'para a cozinha', 'Só a água da torneira e a geladeira.', 'Uma panela ainda balança no gancho.'],
   adega: ['Adega', 'na adega', 'para a adega', 'Passos no andar de cima e mais nada.', 'Uma garrafa rola devagar pelo chão.'],
   estufa: ['Estufa', 'na estufa', 'para a estufa', 'A chuva bate no vidro.', 'A porta de vidro ficou aberta e está batendo.'],
   relogios: ['Sala dos relógios', 'na sala dos relógios', 'para a sala dos relógios', 'Todos os relógios batem no compasso.', 'Um dos relógios saiu do compasso.'],

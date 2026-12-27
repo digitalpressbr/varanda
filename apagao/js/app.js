@@ -3,6 +3,7 @@ import * as M from './motor.js';
 import { PESSOA, ARMA, MOTIVO, LUGAR, PLANTA, HORA, RELOGIO } from './textos.js';
 import * as rede from './rede.js';
 import { conselho, licao } from './dicas.js';
+import * as video from './video.js';
 import * as som from './som.js';
 import * as falas from './falas.js';
 import { TEMPOS } from './vozes.js';
@@ -40,6 +41,7 @@ const carga = Promise.all([...M.SUSPEITOS, ...M.DETETIVES].map(x => 'rosto-' + x
 const icone = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const I = {
   volta: icone('<path d="M15 5l-7 7 7 7"/>'), menu: icone('<path d="M4 7h16M4 12h16M4 17h16"/>'), fecha: icone('<path d="M6 6l12 12M18 6L6 18"/>'),
+  toca: icone('<path class="cheio" d="M8 5.5v13l11-6.500z"/>'),
   som: () => som.ligado ? icone('<path d="M4 9.5v5h3.5L12 18V6L7.500 9.500zM15.500 9a4 4 0 010 6M18 6.500a8 8 0 010 11"/>') : icone('<path d="M4 9.500v5h3.500L12 18V6L7.500 9.500zM16 10l4 4M20 10l-4 4"/>'),
 };
 const bt = (txt, f, x = '', cl = '') => `<button class="bt ${cl}" data-f="${f}" data-x="${esc(x)}">${txt}</button>`;
@@ -77,7 +79,7 @@ const T = {
     if (!temPerfil()) return `${alto}${titulo}<div>${bt('Já joguei', 'jaJoguei', '', 'forte')}${bt('Sou novo', 'souNovo')}</div>${bt('Outros jogos', 'sair', '', 'liso')}${marca}`;
     const l = rede.guardadas();
     return `${alto}${titulo}<div class="menuBts">${l.map((g, k) => bt(`Continuar<small>${esc(descreve(g))}</small>`, 'retomar', g.codigo, k ? '' : 'forte')).join('')}${bt('Criar partida', 'nivel', 'criar', l.length ? '' : 'forte')}${bt('Entrar com código', 'comCodigo')}</div>
-      <div class="duplo">${bt('Treinar sozinho', 'nivel', 'treino')}${bt('Como jogar', 'regras')}</div>${bt('Ver os cômodos em 360 graus', 'comodo')}<div class="duplo">${bt('Outros jogos', 'sair', '', 'liso')}${bt('Atualizar', 'atualizar', '', 'liso')}</div>
+      <div class="duplo">${bt('Treinar sozinho', 'nivel', 'treino')}${bt('Como jogar', 'regras')}</div><div class="duplo">${bt(`${I.toca}Vídeo tutorial`, 'video', '', 'comIcone' + (ler('viuVideo', false) ? '' : ' guia'))}${bt('Ver em 360 graus', 'comodo')}</div><div class="duplo">${bt('Outros jogos', 'sair', '', 'liso')}${bt('Atualizar', 'atualizar', '', 'liso')}</div>
       <button class="quemsou" data-f="jaJoguei"><img src="${src('rosto-' + perfil.detetive)}" decoding="sync" alt=""><span>Jogando: <b>${esc(perfil.nome)}</b></span><u>Trocar</u></button>${marca}`;
   },
   nivel() {
@@ -108,7 +110,7 @@ const T = {
   },
   regras() {
     cenario.fundo('casa', null, true);
-    return `${topo('Como jogar', 'voltarRegras')}<div class="regras">
+    return `${topo('Como jogar', 'voltarRegras')}${bt(`${I.toca}Assistir ao vídeo, 3 minutos`, 'video', '', 'comIcone' + (ler('viuVideo', false) ? '' : ' forte'))}<div class="regras">
       <h3>1. Arme um crime</h3><p>Escolha culpado, arma e motivo. Depois monte por onde o culpado andou nos 7 minutos de escuridão. Seu rival vai tentar descobrir.</p>
       <h3>2. Investigue o crime do rival</h3><p>Cada rodada dá algumas fichas. Andar, vasculhar e escutar gastam 1. Interrogar gasta 2.</p>
       <p><b>Vasculhar</b> abre o cômodo em 360 graus quando há sinal do crime. Procure sangue, pegadas, a arma e o papel rasgado. Toque para ampliar. O motivo certo aparece nas duas metades do papel.</p>
@@ -210,7 +212,7 @@ const comDicas = () => dicas && rede.treino();
 const sugere = () => comDicas() && V ? conselho(V) : null;
 function cartaoDica() {
   const d = sugere(); if (!d) return '';
-  return `<div class="ajuda"><p><b>Dica</b>${licaoAgora ? licaoAgora + ' ' : ''}${d.texto}</p><button data-f="dicas" aria-label="Esconder as dicas">${I.fecha}</button></div>`;
+  return `<div class="ajuda"><p><b>Dica</b>${licaoAgora ? licaoAgora + ' ' : ''}${d.texto}</p><button data-f="dicas" aria-label="Esconder as dicas">${I.fecha}</button>${d.falta ? `<div class="falta">${d.falta.map(([n, ok]) => `<span class="${ok ? 'ok' : ''}">${ok ? '✓ ' : ''}${n}</span>`).join('')}</div>` : ''}</div>`;
 }
 function telaInvestigar() {
   const aqui = V.agora[V.pos], u = V.acusacoes[V.acusacoes.length - 1], agoraAcusou = u && u.rodada === V.rodada, regra = M.regra(V), dica = sugere(), acende = b => dica && dica.botao === b ? ' guia' : '';
@@ -273,7 +275,12 @@ const C = {
   marcas: () => `<p class="dica">Toque uma vez para riscar, duas para destacar.</p>${['culpado', 'arma', 'motivo', 'lugar'].map(k => `<h3>${{ culpado: 'Suspeitos', arma: 'Armas', motivo: 'Motivos', lugar: 'Lugares' }[k]}</h3>${grade(k, 'marcar', id => marcas[k + ':' + id] || '')}`).join('')}`,
 };
 function abrir(nome) { painel = nome; desenhaPainel(true); }
-function desenhaPainel(doTopo) { const p = $('painel'), y = p.scrollTop; p.classList.toggle('oculto', !painel); p.innerHTML = painel ? P[painel]() : ''; p.scrollTop = doTopo ? 0 : y; volumes(); }
+// troca o conteúdo da tela aproveitando as fotos que já estavam nela: sem isso, elas piscam a cada toque
+function troca(e, html) {
+  const velhas = {}; e.querySelectorAll('img').forEach(i => { if (i.complete) (velhas[i.getAttribute('src')] ||= []).push(i); });
+  e.innerHTML = html; e.querySelectorAll('img').forEach(n => { const v = (velhas[n.getAttribute('src')] || []).shift(); if (v) { v.className = n.className; v.alt = n.alt; n.replaceWith(v); } });
+}
+function desenhaPainel(doTopo) { const p = $('painel'), y = p.scrollTop; p.classList.toggle('oculto', !painel); troca(p, painel ? P[painel]() : ''); p.scrollTop = doTopo ? 0 : y; volumes(); }
 // na leitura o fundo quase some; com painel aberto ele abaixa
 function volumes() {
   som.leitura(tela === 'regras' ? .05 : ['caderno', 'meu'].includes(painel) ? .12 : painel ? .35 : { nomes: .4, novo: .4, entrar: .4, armar: .55 }[tela] || 1);
@@ -287,7 +294,7 @@ function qualTela() {
   if (V.fase === 'armar') return V.meuCrime ? 'esperaCrime' : 'armar';
   return V.fase;
 }
-function desenha() { const t = $('tela'), y = t.scrollTop, igual = t.dataset.t === tela + passo; t.innerHTML = T[tela](); t.dataset.t = tela + passo; t.scrollTop = tela === 'investigar' && comDicas() ? t.scrollHeight : igual ? y : 0; volumes(); prender(); atualizar.livre(); }
+function desenha() { const t = $('tela'), y = t.scrollTop, igual = t.dataset.t === tela + passo; troca(t, T[tela]()); t.dataset.t = tela + passo; t.scrollTop = tela === 'investigar' && comDicas() ? t.scrollHeight : igual ? y : 0; volumes(); prender(); atualizar.livre(); }
 function ir(t) { if (t !== tela) som.calarVoz(); tela = t; painel = null; desenhaPainel(); desenha(); }
 function chegou(r, manterFala) {
   if (r.versao === versao && !r.visao) return;
@@ -350,6 +357,11 @@ const lerCampos = () => { if ($('nome')) digitado = $('nome').value; if ($('codi
 // ---------- toques ----------
 const F = {
   menu() { V = null; versao = 0; R = null; ir('menu'); },
+  video() {
+    if ($('video')) return; som.calarVoz(); som.calar(true); if (!preso) { preso = true; history.pushState({ apagao: 1 }, ''); }
+    video.abrir(bt('Treinar com dicas', 'videoTreino', '', 'forte') + bt('Assistir de novo', 'videoDeNovo') + bt('Fechar', 'videoFecha'), `<button class="redondo fechaVideo" data-f="videoFecha" aria-label="Fechar o vídeo">${I.fecha}</button>`, () => gravar('viuVideo', true));
+  },
+  videoFecha() { if (video.fechar()) { som.calar(false); desenha(); } }, videoDeNovo() { video.deNovo(); }, videoTreino() { F.videoFecha(); if (V) return; F.menu(); F.nivel('treino'); },
   regras() { deOnde = FORA.includes(tela) ? 'menu' : 'partida'; ir('regras'); }, voltarRegras() { deOnde === 'partida' && V ? ir(qualTela()) : ir('menu'); },
   // cômodo visto de cima e em 360 graus, por cima do jogo. Na partida não tem pista de exemplo, e os alfinetes ficam guardados com ela
   // l = lugar da partida (vazio: visita pelo menu). buscar = veio do Vasculhar e já abre por dentro
@@ -464,11 +476,11 @@ async function buscarNomes() {
 }
 // botão Voltar do celular: no meio da partida pergunta antes de sair, nas outras telas volta uma
 let preso = false;
-function fecharComodo() { const f = $('comodo'); if (f) { f.remove(); desenha(); if (painel) desenhaPainel(); } }
-window.addEventListener('message', e => { if (e.origin !== location.origin) return; if (e.data === 'fecharComodo') fecharComodo(); else if (e.data && M.LUGARES.includes(e.data.som) && $('comodo')) som.ambiente(e.data.som); });
+function fecharComodo() { const f = $('comodo'); if (f) { f.remove(); som.olhar(null); desenha(); if (painel) desenhaPainel(); } }
+window.addEventListener('message', e => { if (e.origin !== location.origin) return; if (e.data === 'fecharComodo') fecharComodo(); else if (e.data && M.LUGARES.includes(e.data.som) && $('comodo')) { som.ambiente(e.data.som); som.olhar(e.data.olhar || null); } });
 function prender() { if (!preso && tela !== 'menu') { preso = true; history.pushState({ apagao: 1 }, ''); } }
 window.addEventListener('popstate', () => {
-  preso = false; if ($('comodo')) { fecharComodo(); return; } if (tela === 'menu') return history.back();
+  preso = false; if ($('video')) { F.videoFecha(); prender(); return; } if ($('comodo')) { fecharComodo(); return; } if (tela === 'menu') return history.back();
   if (tela === 'regras') F.voltarRegras(); else if (FORA.includes(tela)) ir('menu'); else if (tela === 'fim') F.encerrar(); else if (painel) fecharPainel(); else abrir('sair');
   prender();
 });
@@ -479,7 +491,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'codigo') e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { som.calar(true); if (V && ['armar', 'investigar', 'final', 'esperaCrime'].includes(tela)) $('cobre').classList.remove('oculto'); }
-  else if ($('cobre').classList.contains('oculto')) som.calar(false);
+  else if ($('cobre').classList.contains('oculto') && !$('video')) som.calar(false);
 });
 
 // ---------- começo ----------
@@ -487,7 +499,7 @@ document.addEventListener('visibilitychange', () => {
 som.acordar(); som.quandoTocar(() => { document.body.classList.remove('mudo'); cenario.abertura(); });
 setTimeout(() => { if (som.ligado && !som.tocando()) document.body.classList.add('mudo'); }, 1200);
 ['pointerup', 'touchend', 'keydown'].forEach(n => document.addEventListener(n, () => som.acordar(), { passive: true }));
-atualizar.iniciar(() => ['menu', 'regras'].includes(tela) && !$('comodo'), avisar, () => { if (tela === 'investigar' && !painel && !$('comodo')) desenha(); });
+atualizar.iniciar(() => ['menu', 'regras'].includes(tela) && !$('comodo') && !$('video'), avisar, () => { if (tela === 'investigar' && !painel && !$('comodo')) desenha(); });
 const sala = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 if (sala) {
   history.replaceState(null, '', location.pathname);

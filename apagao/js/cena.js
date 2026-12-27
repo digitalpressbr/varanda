@@ -4,7 +4,7 @@ import * as som from './som.js';
 import { LUGAR } from './textos.js';
 import { COMODO } from './lugares.js';
 import { abrirComodo, distancia, naPlanta, pontoPlanta } from './comodo.js';
-import { pistasDe, fotoDaPista } from './pistas.js';
+import { pistasDe, fotoDaPista, pecaDaPista } from './pistas.js';
 const $ = id => document.getElementById(id), limpo = t => t.replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
 const NOMES = Object.keys(LUGAR), EXEMPLO = {
   sala: { arma: 'taca', papel: ['divida', 'ciume', 'segredo'], pegadas: true }, cozinha: { crime: 3, arma: 'faca', pegadas: true }, adega: { crime: 4, arma: 'peso', papel: ['heranca', 'inveja', 'divida'] }, estufa: { crime: 5, arma: 'tesoura', pegadas: true },
@@ -12,7 +12,7 @@ const NOMES = Object.keys(LUGAR), EXEMPLO = {
 const url = new URLSearchParams(location.search), pedido = (parent !== window && parent.__cena) || {}, PARTIDA = pedido.partida || '', lugar = PARTIDA ? pedido.lugar : NOMES.includes(url.get('lugar')) ? url.get('lugar') : 'sala';
 const M = COMODO[lugar], nome = LUGAR[lugar][0], PISTAS = pistasDe(lugar, PARTIDA ? pedido.r || {} : url.get('tudo') ? { crime: 4, arma: url.get('tudo'), papel: ['heranca', 'inveja', 'divida'], pegadas: true } : EXEMPLO[lugar]), COFRE = PARTIDA ? `apagao.cena.${PARTIDA}.${lugar}` : 'apagao.visita.' + lugar;
 const mira = (x, y, z) => ({ lon: Math.atan2(x - M.olho[0], y - M.olho[1]), lat: Math.atan2(z - M.olho[2], Math.hypot(x - M.olho[0], y - M.olho[1])) });
-const C = { ...M, foto: `img/giro-${lugar}.webp`, zoom: `img/zoom/${lugar}`, pistas: PISTAS, fotoDaPista };
+const C = { ...M, lugar, vida: lugar === 'revelacao' ? '' : `img/vida-${lugar}.webp`, foto: `img/giro-${lugar}.webp`, zoom: `img/zoom/${lugar}`, pistas: PISTAS, fotoDaPista, pecaDaPista };
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 let E = { achadas: [], alfinetes: [] }; try { E = { ...E, ...JSON.parse(localStorage.getItem(COFRE) || (PARTIDA && lugar === 'sala' && localStorage.getItem('apagao.alfinetes.' + PARTIDA)) || '{}') }; } catch (_) {}
 E.achadas = E.achadas.filter(id => PISTAS.some(p => p.id === id));
@@ -39,8 +39,10 @@ function desenha() {
 }
 // o alfinete da pista fica logo acima dela, para não esconder a foto
 const marcas = () => [...E.achadas.map(id => { const p = pista(id); return { pista: p, lon: p.lon, lat: p.lat + p.raio * (p.deitada ? .55 : .8), cl: 'achada', sinal: '✓', f: 'verPista', x: id, rotulo: p.nome }; }), ...E.alfinetes.map((a, k) => ({ lon: a.lon, lat: a.lat, cl: '', sinal: k + 1, f: 'verAlfinete', x: k, rotulo: 'Ponto ' + (k + 1) }))];
+let falou = 0;
+const contar = (o, ja) => { const t = performance.now(); if (parent === window || (!ja && t - falou < 110)) return; falou = t; parent.postMessage({ som: lugar, olhar: o }, location.origin); };
 function quadro() {
-  if (!dentro) return; const m = marcas();
+  if (!dentro) return; { const o = comodo.e; contar({ lon: o.lon * 180 / Math.PI, lat: o.lat * 180 / Math.PI, zoom: o.zoom }); } const m = marcas();
   for (const b of $('marcas').querySelectorAll('.alfinete')) { const p = m[b.dataset.k] && comodo.naTela(m[b.dataset.k].lon, m[b.dataset.k].lat); b.style.visibility = p ? 'visible' : 'hidden'; if (p) b.style.transform = `translate(${p.x}px,${p.y}px)`; }
   const br = $('marcas').querySelector('.brilho'); if (!br) return; let alvo = null;
   if (performance.now() - ultima > 18000 && livre()) for (const p of PISTAS) if (!E.achadas.includes(p.id)) { const t = comodo.naTela(p.lon, p.lat); if (t && t.x > 0 && t.x < innerWidth && t.y > 60 && t.y < innerHeight - 90) { alvo = t; break; } }
@@ -79,7 +81,7 @@ function toque(d) {
   achar(p);
 }
 function achar(p) {
-  comodo.olhar(p.lon, p.lat, Math.max(1.3, Math.min(2.4, .32 / p.raio))); const nova = !E.achadas.includes(p.id); abrindo = true;
+  comodo.olhar(p.lon, p.lat, Math.max(1.3, Math.min(4, .3 / p.raio))); const nova = !E.achadas.includes(p.id); abrindo = true;
   if (nova) { E.achadas.push(p.id); guarda(); ultima = performance.now(); som.achou(); desenha(); } setTimeout(() => { abrindo = false; if (dentro) ampliar(p); }, nova ? 750 : 350);
 }
 async function entrar(lon, lat) {
@@ -91,13 +93,13 @@ async function entrar(lon, lat) {
 function trovoada() { setTimeout(() => { if (dentro && !document.hidden && M.janela) { comodo.raio(); setTimeout(() => som.efeito('trovao', .3), 900); } trovoada(); }, 24000 + Math.random() * 30000); }
 const F = {
   voltar: () => parent.postMessage('fecharComodo', location.origin), outro: k => { location.replace('comodo.html?lugar=' + NOMES[(NOMES.indexOf(lugar) + +k + NOMES.length) % NOMES.length]); },
-  entrar: () => entrar(), cima: () => { dentro = false; marcando = false; fecha(); desenha(); }, fechar: () => { fecha(); if (dentro) comodo.olhar(comodo.e.lon, comodo.e.lat, Math.min(1.4, comodo.e.zoom)); },
+  entrar: () => entrar(), cima: () => { dentro = false; contar(null, true); marcando = false; fecha(); desenha(); }, fechar: () => { fecha(); if (dentro) comodo.olhar(comodo.e.lon, comodo.e.lat, Math.min(1.4, comodo.e.zoom)); },
   movel: k => { const [, x, y, z] = M.moveis[k], m = mira(x, y, z); entrar(m.lon, Math.max(-.6, m.lat)); }, marcar: () => { marcando = !marcando; desenha(); },
   verPista: id => ampliar(pista(id)), verAlfinete: k => ficha(`${topo('Ponto ' + (+k + 1))}<p>${limpo(E.alfinetes[k].nota || 'Sem anotação.')}</p>${dentro ? '' : bt('Ver no cômodo', 'irAlfinete', 'forte', k)}${bt('Apagar este ponto', 'apagaAlfinete', 'liso', k)}`),
   guardaAlfinete: () => { const d = JSON.parse($('ficha').dataset.d); E.alfinetes.push({ lon: d.lon, lat: d.lat, nota: $('nota').value.trim() }); guarda(); fecha(); desenha(); avisar('Ponto marcado.'); },
   apagaAlfinete: k => { E.alfinetes.splice(k, 1); guarda(); fecha(); desenha(); }, irAlfinete: k => { fecha(); entrar(E.alfinetes[k].lon, E.alfinetes[k].lat); },
   mostrar: async () => { const p = PISTAS.find(p => !E.achadas.includes(p.id)); fecha(); if (!dentro) await entrar(); if (p && comodo) achar(p); },
-  caderno: () => ficha(`${topo('O que você achou aqui')}${total() ? `<div class="itens">${E.achadas.map(id => `<button data-f="verPista" data-x="${id}"><img src="img/pista-${pista(id).foto}.webp" alt=""><span><b>${pista(id).nome}</b><br>${pista(id).texto}</span></button>`).join('')}${E.alfinetes.map((a, k) => `<button data-f="irAlfinete" data-x="${k}"><i>${k + 1}</i><span>${limpo(a.nota || 'Sem anotação.')}</span></button>`).join('')}</div>` : '<p>Ainda não há nada. Toque no que parecer estranho ou use Marcar para anotar um ponto.</p>'}${tudo() ? '' : bt('Mostrar uma pista', 'mostrar')}${PARTIDA || !total() ? '' : bt('Limpar e procurar de novo', 'limpar', 'liso')}${bt('Continuar', 'fechar', 'forte')}`),
+  caderno: () => ficha(`${topo('O que você achou aqui')}${total() ? `<div class="itens">${E.achadas.map(id => `<button data-f="verPista" data-x="${id}"><img src="img/pista-${pista(id).grande}.webp" alt=""><span><b>${pista(id).nome}</b><br>${pista(id).texto}</span></button>`).join('')}${E.alfinetes.map((a, k) => `<button data-f="irAlfinete" data-x="${k}"><i>${k + 1}</i><span>${limpo(a.nota || 'Sem anotação.')}</span></button>`).join('')}</div>` : '<p>Ainda não há nada. Toque no que parecer estranho ou use Marcar para anotar um ponto.</p>'}${tudo() ? '' : bt('Mostrar uma pista', 'mostrar')}${PARTIDA || !total() ? '' : bt('Limpar e procurar de novo', 'limpar', 'liso')}${bt('Continuar', 'fechar', 'forte')}`),
   limpar: () => { E = { achadas: [], alfinetes: [] }; guarda(); fecha(); ultima = performance.now(); desenha(); }
 };
 document.addEventListener('click', v => { const b = v.target.closest('[data-f]'); if (b) { som.acordar(); som.clique(); F[b.dataset.f](b.dataset.x); } });
