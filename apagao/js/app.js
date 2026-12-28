@@ -92,13 +92,13 @@ const T = {
   nomes() {
     cenario.fundo('casa', null, true);
     const c = semAcento(busca), l = jogadores.filter(j => semAcento(j.nome).includes(c));
-    return `${topo('Quem é você?', 'menu')}${jogadores.length > 10 ? `<input type="text" id="busca" autocomplete="off" value="${esc(busca)}" placeholder="Procurar nome">` : ''}
+    return `${topo('Quem é você?', 'menu')}${temPerfil() ? `<button class="quemsou" data-f="trocarDetetive"><img src="${src('rosto-' + perfil.detetive)}" decoding="sync" alt=""><span>Seu detetive: <b>${PESSOA[perfil.detetive][0]}</b></span><u>Trocar</u></button>` : ''}${jogadores.length > 10 ? `<input type="text" id="busca" autocomplete="off" value="${esc(busca)}" placeholder="Procurar nome">` : ''}
       <div class="nomes">${l.map(j => `<button class="bt" data-f="souEu" data-x="${esc(j.nome)}">${j.detetive ? `<img src="${src('rosto-' + j.detetive)}" decoding="sync" alt="">` : '<i></i>'}<span>${esc(j.nome)}</span></button>`).join('')}</div>
       ${l.length ? '' : `<p class="dica">${buscandoNomes ? 'Procurando os nomes...' : 'Nenhum nome encontrado.'}</p>`}<div class="estica"></div>${bt('Meu nome não está aqui', 'souNovo')}`;
   },
   novo() {
     cenario.fundo('casa', null, true);
-    return `${topo(escolhido ? `Oi, ${esc(escolhido)}` : 'Sou novo', 'menu')}
+    return `${topo(escolhido ? `Oi, ${esc(escolhido)}` : 'Sou novo', escolhido ? 'jaJoguei' : 'menu')}
       ${escolhido ? '' : `<div><p class="dica">Seu nome</p><input type="text" id="nome" maxlength="20" autocomplete="off" autocapitalize="words" value="${esc(digitado)}" placeholder="Escreva seu nome"></div>`}
       <div><p class="dica">Escolha seu detetive</p><div class="grade larga">${M.DETETIVES.map(d => ficha('detetive', d, 'detetive', detetive === d ? 'sim' : '')).join('')}</div></div>
       <div class="estica"></div>${bt('Continuar', 'guardarPerfil', '', 'forte')}`;
@@ -111,10 +111,10 @@ const T = {
   regras() {
     cenario.fundo('casa', null, true);
     return `${topo('Como jogar', 'voltarRegras')}${bt(`${I.toca}Assistir ao vídeo, 3 minutos`, 'video', '', 'comIcone' + (ler('viuVideo', false) ? '' : ' forte'))}<div class="regras">
-      <h3>1. Arme um crime</h3><p>Escolha culpado, arma e motivo. Depois monte por onde o culpado andou nos 7 minutos de escuridão. Seu rival vai tentar descobrir.</p>
+      <h3>1. Arme um crime</h3><p>Escolha culpado, arma e motivo. Depois monte o caminho do culpado no escuro: 5 cômodos seguidos, sem repetir. Ele começa embaixo e só passa de um cômodo para o vizinho.</p><p>Em um desses cômodos foi o crime. Seu rival vai tentar descobrir qual, e por onde o culpado passou.</p>
       <h3>2. Investigue o crime do rival</h3><p>Cada rodada dá algumas fichas. Andar, vasculhar e escutar gastam 1. Interrogar gasta 2.</p>
       <p><b>Vasculhar</b> abre o cômodo em 360 graus quando há sinal do crime. Procure sangue, pegadas, a arma e o papel rasgado. Toque para ampliar. O motivo certo aparece nas duas metades do papel.</p>
-      <p><b>Escutar</b> mostra em que minutos o culpado passou por ali.</p>
+      <p><b>Escutar</b> mostra se o culpado passou por ali e a posição do cômodo no caminho dele, do 1º ao 5º.</p>
       <p><b>Interrogar</b> diz onde a pessoa estava e quem ela viu. Na primeira conversa, ela também pode dizer onde ouviu barulho: o culpado passou por lá. Só o culpado mente, e só sobre o minuto do crime.</p>
       <h3>3. Acuse</h3><p>Diga quem, com quê, por quê e onde. A acusação usa a rodada inteira. Quem gastar todas as chances sem acertar perde.</p>
       <h3>4. Vença</h3><p>Ganha quem desvendar primeiro. Se os dois acertarem na mesma rodada, ganha quem gastou menos fichas. Depois da rodada 12 amanhece, e cada um faz a última acusação.</p>
@@ -151,12 +151,19 @@ const T = {
       <div>${V.rival && f.como !== 'desistiu' ? bt('Ver a cena de novo', 'cena') : ''}${bt('Jogar outra', 'outra', '', 'forte')}${bt('Menu', 'encerrar', '', 'liso')}</div>`;
   },
 };
-const resumo = c => `<div class="resumo">${[['Culpado', PESSOA[c.culpado][0]], ['Arma', ARMA[c.arma]], ['Motivo', MOTIVO[c.motivo][0]], ['Lugar', LUGAR[c.lugar || c.roteiro[c.minuto - 1]][0]], ['Hora', RELOGIO(c.minuto)], ['Largou a arma', LUGAR[c.largou][0]], ['Papel', c.papeis.map(l => LUGAR[l][0]).join(' e ')], ['Mentira', 'Disse que estava ' + LUGAR[c.mentira][1]]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
+const resumo = c => `<div class="resumo">${[['Culpado', PESSOA[c.culpado][0]], ['Arma', ARMA[c.arma]], ['Motivo', MOTIVO[c.motivo][0]], ['Lugar', LUGAR[c.lugar || c.roteiro[c.minuto - 1]][0]], ['Hora', RELOGIO(c.minuto)], ['Caminho', c.roteiro.filter((l, i) => l !== c.roteiro[i - 1]).map(l => LUGAR[l][0]).join(', ')], ['Largou a arma', LUGAR[c.largou][0]], ['Papel', c.papeis.map(l => LUGAR[l][0]).join(' e ')], ['Mentira', 'Disse que estava ' + LUGAR[c.mentira][1]]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
 
 // ---------- armar o crime ----------
-const PASSOS = ['Quem é o culpado?', 'Qual foi a arma?', 'Qual foi o motivo?', 'Por onde @ andou?', 'Quando foi o crime?', 'Onde @ largou a arma?', 'Onde está o papel rasgado?', 'Que mentira @ conta?', 'Confira o crime'];
-const pronto = [() => R.culpado, () => R.arma, () => R.motivo, () => R.roteiro.length === M.MINUTOS && M.minutosPossiveis(R.roteiro).length, () => R.minuto, () => R.largou, () => R.papeis.length === 2, () => R.mentira, () => true];
-const FALTA = ['Escolha o culpado.', 'Escolha a arma.', 'Escolha o motivo.', 'Complete os 7 minutos.', 'Escolha o minuto do crime.', 'Escolha onde a arma ficou.', 'Escolha dois lugares.', 'Escolha a mentira.', ''];
+// os 5 cômodos do caminho, em ordem: usado para armar e, no caderno, para mostrar o que já foi descoberto
+const trilha = (n, de, crime = 0) => `<div class="trilha">${Array.from({ length: n }, (_, i) => { const l = de(i + 1); return `<div class="${l ? 'tem' : ''}${crime === i + 1 ? ' crime' : ''}"><b>${i + 1}º</b>${l ? `<img src="${src('mini-' + l)}" decoding="sync" alt="${LUGAR[l][0]}">` : '<em>?</em>'}<span>${l ? CURTO[l] : ''}</span></div>`; }).join('')}</div>`;
+// por onde o jogador já sabe que o culpado passou: { minuto: lugar }
+const conhecido = () => { const p = {}; V.acoes.forEach(a => { if (a.tipo === 'escutar') a.r.minutos.forEach(m => { p[m] = a.lugar; }); if (a.r && a.r.crime) p[a.r.crime] = a.lugar; }); return p; };
+const ordem = l => { const m = Object.entries(conhecido()).find(([, x]) => x === l); return m ? m[0] + 'º' : ''; };
+const crimeVisto = () => (V.acoes.find(a => a.r && a.r.crime) || { r: {} }).r.crime || 0;
+const minutos = () => Array.from({ length: V.minutos || M.MINUTOS }, (_, i) => i + 1);
+const PASSOS = ['Quem é o culpado?', 'Qual foi a arma?', 'Qual foi o motivo?', 'Por onde @ andou?', 'Em qual cômodo foi o crime?', 'Onde @ largou a arma?', 'Onde está o papel rasgado?', 'Que mentira @ conta?', 'Confira o crime'];
+const pronto = [() => R.culpado, () => R.arma, () => R.motivo, () => R.roteiro.length === M.MINUTOS, () => R.minuto, () => R.largou, () => R.papeis.length === 2, () => R.mentira, () => true];
+const FALTA = ['Escolha o culpado.', 'Escolha a arma.', 'Escolha o motivo.', 'Complete os 5 cômodos do caminho.', 'Escolha o cômodo do crime.', 'Escolha onde a arma ficou.', 'Escolha dois lugares.', 'Escolha a mentira.', ''];
 const novoRascunho = () => ({ culpado: '', arma: '', motivo: '', roteiro: [], minuto: 0, largou: '', papeis: [], mentira: '' });
 function telaArmar() {
   const nome = R.culpado ? PESSOA[R.culpado][0] : '', selo = l => R.roteiro.map((x, i) => x === l ? i + 1 : 0).filter(Boolean).join(' ');
@@ -164,12 +171,12 @@ function telaArmar() {
   if (passo < 3) { const k = ['culpado', 'arma', 'motivo'][passo]; c = `${passo === 0 ? `<p class="dica">${esc(V.rival.nome)} vai tentar descobrir tudo isso.${V.nivel ? ` Nível ${M.regra(V).nome}.` : ''}</p>` : ''}${grade(k, 'escolher', id => R[k] === id ? 'sim' : '')}${passo === 0 ? bt('Sortear um crime para mim', 'sortear') : ''}`; }
   if (passo === 3) {
     const pode = M.proximosDoRoteiro(R.roteiro), n = R.roteiro.length;
-    c = `<p class="dica">${n < 7 ? `Minuto ${n + 1}: toque onde ${nome} estava às ${RELOGIO(n + 1)}. No minuto 7 volta para a sala.` : pronto[3]() ? 'Roteiro completo.' : 'Nesse roteiro não sobra hora para o crime. Apague e mude os minutos do meio.'}</p>
-      ${planta('roteiro', l => ({ cl: pode.includes(l) ? 'livre' : n === 7 ? '' : 'off', selo: selo(l) }), R.roteiro)}${n ? bt('Apagar o último minuto', 'apagar') : ''}`;
+    c = `${trilha(M.MINUTOS, m => R.roteiro[m - 1])}<p class="dica">${n === M.MINUTOS ? 'Caminho pronto. Toque em Continuar.' : n ? `Toque no ${n + 1}º cômodo. Só acendem os vizinhos por onde ${nome} ainda não passou.` : `${nome} passou por 5 cômodos no escuro, sem repetir. Toque no 1º: sala, cozinha, adega ou garagem.`}</p>
+      ${planta('roteiro', l => ({ cl: R.roteiro.includes(l) ? 'feito' : pode.includes(l) ? 'livre' : 'off', selo: selo(l) }), R.roteiro)}${n ? bt('Tirar o último cômodo', 'apagar') : ''}`;
   }
   if (passo === 4) {
     const pode = M.minutosPossiveis(R.roteiro);
-    c = `<p class="dica">${nome} estava em um lugar a cada minuto. Escolha a hora do crime.</p><div>${R.roteiro.map((l, i) => bt(`${RELOGIO(i + 1)}, ${LUGAR[l][1]}`, 'minuto', i + 1, R.minuto === i + 1 ? 'forte' : pode.includes(i + 1) ? '' : 'off')).join('')}</div>`;
+    c = `<p class="dica">Este é o caminho de ${nome}. O crime foi no 2º, no 3º ou no 4º cômodo, porque depois ainda precisa dar tempo de fugir.</p>${planta('minuto', l => { const m = R.roteiro.indexOf(l) + 1; return { cl: R.minuto === m && m ? 'aqui' : pode.includes(m) ? 'livre' : 'off', selo: R.minuto === m && m ? 'Crime' : selo(l) }; }, R.roteiro)}${R.minuto ? `<p class="dica">O crime foi ${LUGAR[R.roteiro[R.minuto - 1]][1]}, às ${RELOGIO(R.minuto)}.</p>` : ''}`;
   }
   if (passo === 5) { const pode = M.ondeLargar(R.roteiro, R.minuto); c = `<p class="dica">Escolha um lugar por onde ${nome} passou depois do crime.</p>${planta('largou', l => ({ cl: R.largou === l ? 'aqui' : pode.includes(l) ? 'livre' : 'off', selo: R.largou === l ? 'Arma' : selo(l) }), R.roteiro)}`; }
   if (passo === 6) c = `<p class="dica">O papel revela o motivo e foi rasgado em dois. Esconda cada metade em um lugar.</p>${planta('papel', l => ({ cl: R.papeis.includes(l) ? 'aqui' : 'livre', selo: R.papeis.includes(l) ? 'Papel' : '' }))}`;
@@ -193,7 +200,7 @@ function contar(a) {                            // frase de cada pista
     if (a.r.pegadas) t.push('Há pegadas no chão. O culpado passou aqui depois do crime.');
     return t.join(' ') || 'Nada fora do lugar.';
   }
-  if (a.tipo === 'escutar') return a.r.minutos.length ? `${l[4]} O culpado passou aqui às ${a.r.minutos.map(RELOGIO).join(', ').replace(/, ([^,]*)$/, ' e $1')}.` : `${l[3]} O culpado não passou aqui.`;
+  if (a.tipo === 'escutar') return a.r.minutos.length ? `${l[4]} ${a.r.minutos.length > 1 ? `O culpado passou aqui às ${a.r.minutos.map(RELOGIO).join(', ').replace(/, ([^,]*)$/, ' e $1')}.` : `O culpado passou aqui às ${RELOGIO(a.r.minutos[0])}: foi o ${a.r.minutos[0]}º cômodo do caminho.`}` : `${l[3]} O culpado não passou aqui.`;
   const viu = a.r.viu.map(s => PESSOA[s][0]).join(', ').replace(/, ([^,]*)$/, ' e $1');
   return `“Às ${RELOGIO(a.minuto)} eu estava ${LUGAR[a.r.lugar][1]}. ${viu ? `Vi ${viu}.` : 'Não vi ninguém.'}${a.r.ouviu ? ` Ouvi barulho ${LUGAR[a.r.ouviu][1]}.` : ''}”`;
 }
@@ -241,10 +248,10 @@ const guiado = (tipo, campo, x) => { const d = sugere(); return d && d.acao.tipo
 // ---------- painéis ----------
 const formAcusar = nome => `${[['culpado', 'Quem?'], ['arma', 'Com quê?'], ['motivo', 'Por quê?'], ['lugar', 'Onde?']].map(([k, t]) => `<div><h3>${t}</h3>${grade(k, 'acusa', id => (acus[k] === id ? 'sim' : guiado('acusar', k, id)) || (marcas[k + ':' + id] === 'nao' ? 'nao' : ''))}</div>`).join('')}${bt(nome, 'enviarAcusacao', '', ['culpado', 'arma', 'motivo', 'lugar'].every(k => acus[k]) ? 'forte' : 'off')}`;
 const P = {
-  andar: () => `${topo('Para onde?', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}${planta('ir', l => ({ cl: (l === V.pos ? 'aqui' : tenta({ tipo: 'andar', lugar: l }) ? 'off' : 'livre') + guiado('andar', 'lugar', l), cara: V.agora[l] }))}<p class="dica">Você está ${LUGAR[V.pos][1]}. Os lugares acesos têm passagem direta.</p>`,
+  andar: () => `${topo('Para onde?', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}${planta('ir', l => ({ cl: (l === V.pos ? 'aqui' : tenta({ tipo: 'andar', lugar: l }) ? 'off' : 'livre') + guiado('andar', 'lugar', l), cara: V.agora[l], selo: V.minutos === M.MINUTOS ? ordem(l) : '' }))}<p class="dica">Você está ${LUGAR[V.pos][1]}. Os lugares acesos têm passagem direta.${Object.keys(conhecido()).length && V.minutos === M.MINUTOS ? ' Os números mostram o caminho do culpado que você já descobriu.' : ''}</p>`,
   interrogar() {
     const q = V.agora[V.pos];
-    return `${topo(`Interrogar ${PESSOA[q][0]}`, null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">Onde você estava às...</p><div>${[1, 2, 3, 4, 5, 6, 7].map(m => bt(RELOGIO(m), 'perguntar', m, (tenta({ tipo: 'interrogar', quem: q, minuto: m }) ? 'off' : '') + guiado('interrogar', 'minuto', m))).join('')}</div>`;
+    return `${topo(`Interrogar ${PESSOA[q][0]}`, null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">Onde você estava às...</p><div>${minutos().map(m => bt(RELOGIO(m) + (conhecido()[m] ? `, o culpado estava ${LUGAR[conhecido()[m]][1]}` : ''), 'perguntar', m, (tenta({ tipo: 'interrogar', quem: q, minuto: m }) ? 'off' : '') + guiado('interrogar', 'minuto', m))).join('')}</div>`;
   },
   acusar: () => `${topo('Acusar', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">A acusação usa a rodada inteira. ${M.regra(V).acusacoes - V.acusacoes.length === 1 ? 'Esta é sua única chance.' : `Você tem ${chances()}.`}</p>${sugere() && sugere().itens ? `<p class="dica"><b>Dica:</b> marque ${sugere().itens}.</p>` : ''}${formAcusar('Acusar')}`,
   opcoes: () => `${topo('Opções', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}${bt(som.ligado ? 'Desligar o som' : 'Ligar o som', 'som')}${rede.treino() ? bt(dicas ? 'Desligar as dicas' : 'Ligar as dicas', 'dicas') : ''}${bt('Como jogar', 'regras')}${V && V.meuCrime && !rede.treino() ? bt('Ver o crime que armei', 'abrir', 'meu') : ''}${bt('Sair e voltar depois', 'abrir', 'sair')}${bt('Desistir da partida', 'abrir', 'desistir', 'liso')}`,
@@ -258,8 +265,9 @@ const P = {
 };
 const C = {
   pistas() {
+    const cam = V.minutos === M.MINUTOS ? `<h3>Caminho do culpado</h3>${trilha(M.MINUTOS, m => conhecido()[m], crimeVisto())}` : '';
     const l = V.acoes.filter(a => a.tipo !== 'andar').map(a => `<li><time>${HORA(a.rodada)}</time><div><b>${a.tipo === 'interrogar' ? PESSOA[a.quem][0] : LUGAR[a.lugar][0]}</b><br>${contar(a)}${a.tipo === 'vasculhar' && Object.keys(a.r).length ? `<button class="pilula cena" data-f="comodo" data-x="${a.lugar}">Ver a cena</button>` : ''}</div></li>`).concat(V.acusacoes.map(a => `<li><time>${HORA(a.rodada)}</time><div><b>Acusação errada</b><br>${PESSOA[a.culpado][0]}, ${minusc(ARMA[a.arma])}, ${MOTIVO[a.motivo][0].toLowerCase()}, ${LUGAR[a.lugar][1]}.${a.acertos === undefined ? '' : ` ${errou(a)}`}</div></li>`)).reverse();
-    return l.length ? `<ul class="lista">${l.join('')}</ul>` : '<p class="dica">Nenhuma pista ainda. Vasculhe, escute ou interrogue alguém.</p>';
+    return cam + (l.length ? `<ul class="lista">${l.join('')}</ul>` : '<p class="dica">Nenhuma pista ainda. Vasculhe, escute ou interrogue alguém.</p>');
   },
   quadro() {
     const v = V.acoes, crime = (v.find(a => a.r && a.r.crime) || { r: {} }).r.crime, dep = {}, visto = {}, passou = {};
@@ -268,7 +276,7 @@ const C = {
       if (a.tipo === 'escutar') a.r.minutos.forEach(m => { passou[m] = a.lugar; });
       if (a.r && a.r.crime) passou[a.r.crime] = a.lugar;
     });
-    const ms = [1, 2, 3, 4, 5, 6, 7], cab = `<tr><th></th>${ms.map(m => `<th class="${m === crime ? 'crime' : ''}">${RELOGIO(m)}</th>`).join('')}</tr>`;
+    const ms = minutos(), cab = `<tr><th></th>${ms.map(m => `<th class="${m === crime ? 'crime' : ''}">${RELOGIO(m)}</th>`).join('')}</tr>`;
     return `<div class="quadro"><table>${cab}<tr><th><b>Culpado</b></th>${ms.map(m => `<td class="${m === crime ? 'crime' : ''}">${passou[m] ? `<b>${CURTO[passou[m]]}</b>` : ''}</td>`).join('')}</tr>${M.SUSPEITOS.map(s => `<tr><th>${PESSOA[s][0]}</th>${ms.map(m => { const d = dep[s + m], w = visto[s + m]; return `<td class="${m === crime ? 'crime' : ''}">${d ? CURTO[d] : ''}${d && w ? '<br>' : ''}${w && w[0] !== d ? `<i>${CURTO[w[0]]}, diz ${PESSOA[w[1]][0]}</i>` : ''}</td>`; }).join('')}</tr>`).join('')}</table></div><p class="dica">A primeira linha mostra por onde o culpado passou. As outras mostram o que cada um contou.</p>`;
   },
   notas: () => `<p class="dica">Escreva o que quiser. Só você vê, e fica guardado nesta partida.</p><textarea id="notas" maxlength="4000" placeholder="Exemplo: Ícaro disse que estava na adega, mas ninguém viu.">${esc(notas)}</textarea><p class="dica">Nas outras páginas: <b>Pistas</b> guarda tudo o que você descobriu, <b>Quadro</b> mostra quem estava onde e <b>Suspeitas</b> serve para riscar quem você descartou.</p>`,
@@ -303,7 +311,7 @@ function chegou(r, manterFala) {
   rede.anotar({ rival: V.rival ? V.rival.nome : '', rodada: V.rodada, fase: V.fase, nivel: V.nivel });
   if (!manterFala && antes && antes.rodada !== V.rodada) fala = null;
   const t = qualTela();
-  if (t === 'armar' && !R) { const g = ler('rascunho.' + V.codigo, null); if (g) { R = g.R; passo = g.passo; } else { R = novoRascunho(); passo = 0; } }
+  if (t === 'armar' && !R) { const g = ler('rascunho.' + V.codigo, null); if (g) { R = g.R; passo = g.passo; if (!R.roteiro.every((l, i) => M.proximosDoRoteiro(R.roteiro.slice(0, i)).includes(l))) { R.roteiro = []; R.minuto = 0; R.largou = R.mentira = ''; passo = Math.min(passo, 3); } } else { R = novoRascunho(); passo = 0; } }
   if (t === 'fim') return acabou(antes);
   const mudou = t !== tela;
   if (antes && antes.fase === 'investigar' && V.fase === 'investigar' && antes.rodada !== V.rodada) { cenario.raio(); avisar(`Rodada ${V.rodada}. São ${HORA(V.rodada)}.`); }
@@ -377,6 +385,7 @@ const F = {
   jaJoguei() { busca = ''; buscarNomes(); ir('nomes'); },
   souNovo() { escolhido = ''; detetive = ''; digitado = tela === 'nomes' ? busca : ''; ir('novo'); },
   souEu(nome) { const j = jogadores.find(x => x.nome === nome); if (j && j.detetive) return usarPerfil(nome, j.detetive); escolhido = nome; detetive = ''; ir('novo'); },
+  trocarDetetive() { escolhido = perfil.nome; detetive = perfil.detetive; ir('novo'); },
   detetive(x) { lerCampos(); detetive = x.split(':')[1]; som.clique(); desenha(); },
   async guardarPerfil() {
     lerCampos(); const nome = escolhido || digitado.replace(/\s+/g, ' ').trim(), novo = !escolhido;
@@ -413,16 +422,17 @@ const F = {
   escolher(x) { const [k, id] = x.split(':'); R[k] = id; som.clique(); guardaR(); desenha(); },
   sortear() { R = M.sortearCrime(); passo = 8; guardaR(); desenha(); }, refazer() { R = novoRascunho(); passo = 0; guardaR(); desenha(); },
   roteiro(l) {
-    const n = R.roteiro.length; if (n >= 7) return negar('Os 7 minutos já estão completos.');
+    const n = R.roteiro.length; if (n >= M.MINUTOS) return negar('O caminho já tem os 5 cômodos.');
+    if (R.roteiro.includes(l)) return negar(`${PESSOA[R.culpado][0]} já passou por aí. O caminho não repete cômodo.`);
     if (!M.proximosDoRoteiro(R.roteiro).includes(l)) {
       const a = R.roteiro[n - 1];
-      return negar(a && a !== l && !M.PASSAGENS[a].includes(l) ? `Não tem passagem direta ${LUGAR[a][1].replace(/^n/, 'd')} para lá.` : M.DIST_SALA[l] > 7 - n - 1 ? 'De lá não dá tempo de voltar para a sala.' : `${PESSOA[R.culpado][0]} precisa passar por 4 lugares e voltar para a sala.`);
+      return negar(!a ? 'O caminho começa embaixo: sala, cozinha, adega ou garagem.' : !M.PASSAGENS[a].includes(l) ? `Não tem passagem direta ${LUGAR[a][1].replace(/^n/, 'd')} para lá.` : 'Por aí o caminho não chega a 5 cômodos.');
     }
     R.roteiro.push(l); R.minuto = 0; R.largou = ''; R.mentira = ''; som.clique(); guardaR(); desenha();
   },
   apagar() { R.roteiro.pop(); R.minuto = 0; R.largou = ''; R.mentira = ''; guardaR(); desenha(); },
-  minuto(x) {
-    const m = +x; if (!M.minutosPossiveis(R.roteiro).includes(m)) return negar(!M.MINUTOS_CRIME.includes(m) ? `O crime acontece entre ${RELOGIO(3)} e ${RELOGIO(5)}.` : R.roteiro[m - 1] === 'sala' ? 'O crime não pode ser na sala.' : 'Depois desse minuto não há outro lugar no roteiro para largar a arma.');
+  minuto(l) {
+    const m = R.roteiro.indexOf(l) + 1; if (!M.minutosPossiveis(R.roteiro).includes(m)) return negar(!m ? `${PESSOA[R.culpado][0]} não passou por aí.` : l === 'sala' ? 'O crime não pode ser na sala.' : m === 1 ? 'No 1º cômodo ainda não: o crime foi no 2º, no 3º ou no 4º.' : 'No 5º cômodo não: depois do crime ainda falta fugir e largar a arma.');
     R.minuto = m; R.largou = ''; R.mentira = ''; som.clique(); guardaR(); desenha();
   },
   largou(l) { if (!M.ondeLargar(R.roteiro, R.minuto).includes(l)) return negar(l === R.roteiro[R.minuto - 1] ? 'A arma não pode ficar no lugar do crime.' : `${PESSOA[R.culpado][0]} não passou por ali depois do crime.`); R.largou = l; som.clique(); guardaR(); desenha(); },
@@ -430,7 +440,7 @@ const F = {
   mentira(l) { if (!M.mentirasPossiveis(R.roteiro, R.minuto).includes(l)) return negar('A mentira não pode ser o lugar do crime.'); R.mentira = l; som.clique(); guardaR(); desenha(); },
   passoVolta() { passo--; guardaR(); desenha(); },
   async passoVai() {
-    if (!pronto[passo]()) return negar(passo === 3 && R.roteiro.length === 7 ? 'Mude o roteiro para sobrar hora para o crime.' : FALTA[passo]);
+    if (!pronto[passo]()) return negar(FALTA[passo]);
     $('aviso').classList.remove('viva'); if (passo < 8) { passo++; guardaR(); return desenha(); }
     const f = M.conferirCrime(R); if (f) return negar(f);
     if (await pedir(() => rede.jogar('armar', { crime: R }))) { localStorage.removeItem('apagao.rascunho.' + V.codigo); R = null; }

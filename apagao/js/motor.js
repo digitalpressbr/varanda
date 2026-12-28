@@ -4,19 +4,20 @@
 export const SUSPEITOS = ['violeta', 'icaro', 'celeste', 'benicio', 'lorena', 'nina', 'dante', 'ramiro'];
 export const ARMAS = ['taca', 'faca', 'tesoura', 'remo', 'estatueta', 'peso', 'revolver'];
 export const MOTIVOS = ['heranca', 'ciume', 'divida', 'vinganca', 'segredo', 'inveja'];
-export const DETETIVES = ['aurora', 'tobias'];
+export const DETETIVES = ['aurora', 'tobias', 'iara', 'vicente'];
 export const PASSAGENS = {
-  sala: ['cozinha', 'relogios', 'estufa'],
-  cozinha: ['sala', 'adega'],
-  adega: ['cozinha', 'garagem'],
-  garagem: ['adega', 'estufa'],
+  sala: ['cozinha', 'relogios', 'estufa', 'adega', 'garagem'],
+  cozinha: ['sala', 'adega', 'relogios'],
+  adega: ['cozinha', 'garagem', 'sala'],
+  garagem: ['adega', 'estufa', 'sala'],
   estufa: ['sala', 'garagem', 'revelacao'],
-  relogios: ['sala', 'sotao', 'revelacao'],
+  relogios: ['sala', 'sotao', 'revelacao', 'cozinha'],
   sotao: ['relogios', 'revelacao'],
   revelacao: ['relogios', 'sotao', 'estufa'],
 };
 export const LUGARES = Object.keys(PASSAGENS);
-export const MINUTOS = 7, MINUTOS_CRIME = [3, 4, 5], MIN_LUGARES = 4;
+// o caminho do culpado: 5 cômodos seguidos, um por minuto, sem repetir. Começa embaixo e segue pelas passagens.
+export const MINUTOS = 5, MINUTOS_CRIME = [2, 3, 4], ENTRADAS = ['sala', 'cozinha', 'adega', 'garagem'];
 export const RODADAS = 12;
 // nível da partida: fichas por rodada, quantas vezes pode acusar e se a acusação errada diz quantos itens estavam certos
 export const NIVEIS = {
@@ -32,26 +33,16 @@ const sorteia = (l, rng) => l[Math.floor(rng() * l.length)];
 const embaralha = (l, rng) => { l = l.slice(); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 const erro = m => { const e = new Error(m); e.regra = true; return e; };
 
-// distância até a sala em passos
-export const DIST_SALA = (() => {
-  const d = { sala: 0 }, fila = ['sala'];
-  while (fila.length) { const a = fila.shift(); for (const b of PASSAGENS[a]) if (!(b in d)) { d[b] = d[a] + 1; fila.push(b); } }
-  return d;
-})();
-
-// lugares que podem ser o próximo minuto do roteiro (fica ou vai ao vizinho, e ainda dá tempo de voltar à sala)
+// cômodos que podem ser o próximo do caminho: vizinhos por onde ele ainda não passou, e que deixam terminar os 5
 export function proximosDoRoteiro(roteiro) {
-  const m = roteiro.length + 1;
-  if (m > MINUTOS) return [];
-  const base = m === 1 ? LUGARES : [roteiro[m - 2], ...PASSAGENS[roteiro[m - 2]]];
-  return base.filter(l => DIST_SALA[l] <= MINUTOS - m && cabe([...roteiro, l]));
+  if (roteiro.length >= MINUTOS) return [];
+  const base = roteiro.length ? PASSAGENS[roteiro[roteiro.length - 1]] : ENTRADAS;
+  return base.filter(l => !roteiro.includes(l) && cabe([...roteiro, l]));
 }
-// ainda dá para completar o roteiro passando pelo mínimo de lugares?
+// ainda dá para completar o caminho, com um cômodo que sirva para o crime?
 function cabe(r) {
-  if (r.length === MINUTOS) return r[MINUTOS - 1] === 'sala' && new Set(r).size >= MIN_LUGARES;
-  const a = r[r.length - 1];
-  if (DIST_SALA[a] > MINUTOS - r.length) return false;
-  return [a, ...PASSAGENS[a]].some(l => cabe([...r, l]));
+  if (r.length === MINUTOS) return minutosPossiveis(r).length > 0;
+  return PASSAGENS[r[r.length - 1]].some(l => !r.includes(l) && cabe([...r, l]));
 }
 export function minutosPossiveis(roteiro) {
   return MINUTOS_CRIME.filter(m => roteiro[m - 1] !== 'sala' && ondeLargar(roteiro, m).length > 0);
@@ -67,11 +58,11 @@ export function conferirCrime(c) {
   if (!ARMAS.includes(c.arma)) return 'Escolha a arma.';
   if (!MOTIVOS.includes(c.motivo)) return 'Escolha o motivo.';
   const r = c.roteiro;
-  if (!Array.isArray(r) || r.length !== MINUTOS || r.some(l => !LUGARES.includes(l))) return 'Complete os 7 minutos do roteiro.';
-  for (let i = 1; i < MINUTOS; i++) if (r[i] !== r[i - 1] && !PASSAGENS[r[i - 1]].includes(r[i])) return 'Não existe passagem entre esses dois lugares.';
-  if (r[MINUTOS - 1] !== 'sala') return 'No último minuto o culpado precisa estar na sala.';
-  if (new Set(r).size < MIN_LUGARES) return 'O culpado precisa passar por pelo menos 4 lugares.';
-  if (!MINUTOS_CRIME.includes(c.minuto)) return 'O crime acontece no minuto 3, 4 ou 5.';
+  if (!Array.isArray(r) || r.length !== MINUTOS || r.some(l => !LUGARES.includes(l))) return 'Complete os 5 cômodos do caminho.';
+  if (new Set(r).size !== MINUTOS) return 'O caminho não repete cômodo.';
+  if (!ENTRADAS.includes(r[0])) return 'O caminho começa em um cômodo de baixo.';
+  for (let i = 1; i < MINUTOS; i++) if (!PASSAGENS[r[i - 1]].includes(r[i])) return 'Não existe passagem entre esses dois lugares.';
+  if (!MINUTOS_CRIME.includes(c.minuto)) return 'O crime acontece no 2º, no 3º ou no 4º cômodo.';
   if (r[c.minuto - 1] === 'sala') return 'O crime não pode ser na sala.';
   if (!ondeLargar(r, c.minuto).includes(c.largou)) return 'A arma fica em um lugar por onde ele passou depois do crime.';
   if (!Array.isArray(c.papeis) || c.papeis.length !== 2 || c.papeis.some(l => !LUGARES.includes(l))) return 'Esconda as duas metades do papel.';
@@ -93,7 +84,7 @@ export function depoimento(c, quem, minuto) {
 // quem poderia ser o mentiroso, com todos os depoimentos na mão. O caso só vale se sobrar um.
 export function culpadosPossiveis(c) {
   const dep = m => Object.fromEntries(SUSPEITOS.map(s => [s, depoimento(c, s, m)]));
-  const porMinuto = Array.from({ length: MINUTOS }, (_, i) => dep(i + 1));
+  const porMinuto = Array.from({ length: c.roteiro.length }, (_, i) => dep(i + 1));
   return SUSPEITOS.filter(x => porMinuto.every((d, i) => {
     const lista = i + 1 === c.minuto ? SUSPEITOS.filter(s => s !== x) : SUSPEITOS;
     return lista.every(a => lista.every(b => a === b || (d[a].lugar === d[b].lugar) === d[a].viu.includes(b)));
@@ -103,15 +94,10 @@ export function culpadosPossiveis(c) {
 function passeio(fixo, minutoFixo, proibido, minutoProibido, rng) {
   for (let t = 0; t < 400; t++) {
     const r = Array(MINUTOS);
-    const m0 = minutoFixo || MINUTOS;
-    r[m0 - 1] = fixo || 'sala';
+    const m0 = minutoFixo || 1;
+    r[m0 - 1] = fixo || sorteia(LUGARES, rng);
     for (let m = m0 - 1; m >= 1; m--) r[m - 1] = sorteia([r[m], ...PASSAGENS[r[m]]], rng);
-    for (let m = m0 + 1; m <= MINUTOS; m++) {
-      const op = [r[m - 2], ...PASSAGENS[r[m - 2]]].filter(l => DIST_SALA[l] <= MINUTOS - m);
-      if (!op.length) break;
-      r[m - 1] = sorteia(op, rng);
-    }
-    if (r[MINUTOS - 1] !== 'sala' || r.includes(undefined)) continue;
+    for (let m = m0 + 1; m <= MINUTOS; m++) r[m - 1] = sorteia([r[m - 2], ...PASSAGENS[r[m - 2]]], rng);
     if (r[minutoProibido - 1] === proibido) continue;
     return r;
   }
@@ -149,7 +135,7 @@ export function completarCaso(crime, rng = Math.random) {
 
 export function sortearCrime(rng = Math.random) {
   const c = { culpado: sorteia(SUSPEITOS, rng), arma: sorteia(ARMAS, rng), motivo: sorteia(MOTIVOS, rng) };
-  do { c.roteiro = []; while (c.roteiro.length < MINUTOS) c.roteiro.push(sorteia(proximosDoRoteiro(c.roteiro), rng)); } while (!minutosPossiveis(c.roteiro).length);
+  c.roteiro = []; while (c.roteiro.length < MINUTOS) c.roteiro.push(sorteia(proximosDoRoteiro(c.roteiro), rng));
   c.minuto = sorteia(minutosPossiveis(c.roteiro), rng);
   c.largou = sorteia(ondeLargar(c.roteiro, c.minuto), rng);
   c.papeis = embaralha(LUGARES, rng).slice(0, 2);
@@ -195,7 +181,7 @@ export function bloqueio(v, a) {        // v = { fase, confirmou, fichas, pos, a
   }
   if (a.tipo === 'interrogar') {
     if (!SUSPEITOS.includes(a.quem) || v.agora[v.pos] !== a.quem) return 'Essa pessoa está em outro lugar.';
-    if (!(Number.isInteger(a.minuto) && a.minuto >= 1 && a.minuto <= MINUTOS)) return 'Escolha o minuto da pergunta.';
+    if (!(Number.isInteger(a.minuto) && a.minuto >= 1 && a.minuto <= (v.minutos || MINUTOS))) return 'Escolha o minuto da pergunta.';
   }
   if (a.tipo !== 'andar' && v.acoes.some(x => chave(x) === chave({ ...a, lugar: v.pos }))) return 'Você já fez isso. A resposta está no caderno.';
   if (v.fichas < CUSTO[a.tipo]) return CUSTO[a.tipo] === 2 ? 'Interrogar gasta 2 fichas.' : 'Suas fichas desta rodada acabaram.';
@@ -205,7 +191,7 @@ const rival = (e, i) => e.jogadores[1 - i];
 
 export function agir(e, i, a) {
   const j = e.jogadores[i], c = rival(e, i).caso;
-  const b = bloqueio({ fase: e.fase, confirmou: j.confirmou, fichas: j.fichas, pos: j.pos, agora: c && c.agora, acoes: j.acoes }, a);
+  const b = bloqueio({ fase: e.fase, confirmou: j.confirmou, fichas: j.fichas, pos: j.pos, agora: c && c.agora, acoes: j.acoes, minutos: c && c.roteiro.length }, a);
   if (b) throw erro(b);
   j.fichas -= CUSTO[a.tipo]; j.gastas += CUSTO[a.tipo];
   const reg = { tipo: a.tipo, rodada: e.rodada, lugar: a.tipo === 'andar' ? a.lugar : j.pos };
@@ -281,6 +267,7 @@ export function visao(e, i) {
     codigo: e.codigo, nivel: e.nivel || '', fase: e.fase, rodada: e.rodada, eu: i,
     nome: j.nome, detetive: j.detetive, pos: j.pos, fichas: j.fichas, gastas: j.gastas, confirmou: j.confirmou, acoes: j.acoes,
     acusacoes: j.acusacoes, final: j.final, meuCrime: j.caso && resumo(j.caso),
+    minutos: r && r.caso ? r.caso.roteiro.length : MINUTOS,          // partidas de antes desta regra têm 7
     agora: (e.fase === 'investigar' || e.fase === 'final' || e.fase === 'fim') && r && r.caso ? r.caso.agora : null,
     rival: r && { nome: r.nome, detetive: r.detetive, armou: !!r.caso, confirmou: r.confirmou, acusacoes: r.acusacoes.length, final: !!r.final },
     fim: e.fim && { ...e.fim, casoRival: r && r.caso ? resumo(r.caso) : null, certos: e.jogadores.map(x => x.certo), gastas: e.jogadores.map(x => x.gastas) },

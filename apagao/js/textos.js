@@ -1,7 +1,7 @@
 export const PESSOA = {
   violeta: ['Violeta', 'Cantora de rádio'], icaro: ['Ícaro', 'Piloto'], celeste: ['Celeste', 'Governanta'], benicio: ['Benício', 'Relojoeiro'],
   lorena: ['Lorena', 'Restauradora de quadros'], nina: ['Nina', 'Fotógrafa'], dante: ['Dante', 'Mágico'], ramiro: ['Ramiro', 'Cozinheiro'],
-  aurora: ['Aurora', 'Detetive'], tobias: ['Tobias', 'Detetive'],
+  aurora: ['Aurora', 'Detetive'], tobias: ['Tobias', 'Detetive'], iara: ['Iara', 'Detetive'], vicente: ['Vicente', 'Detetive'],
 };
 export const ARMA = { taca: 'Taça envenenada', faca: 'Faca de cozinha', tesoura: 'Tesoura de poda', remo: 'Remo', estatueta: 'Estatueta de bronze', peso: 'Peso de relógio', revolver: 'Revólver' };
 export const MOTIVO = {
@@ -20,6 +20,6 @@ export const LUGAR = {
   sotao: ['Sótão', 'no sótão', 'para o sótão', 'O vento passa pelas telhas.', 'Uma caixinha de música toca sozinha.'],
 };
 // posição de cada lugar na planta (em %), do nosso casarão
-export const PLANTA = { sotao: [18, 12], revelacao: [60, 14], relogios: [30, 38], estufa: [80, 40], sala: [44, 62], garagem: [82, 72], cozinha: [18, 82], adega: [54, 90] };
+export const PLANTA = { sotao: [18, 12], revelacao: [60, 14], relogios: [30, 38], estufa: [80, 40], sala: [44, 64], garagem: [84.5, 72], cozinha: [15, 82], adega: [54, 90] };
 export const HORA = r => { const m = (r - 1) * 30; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 export const RELOGIO = m => '23:' + (52 + m);
