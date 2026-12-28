@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fff5ed">
+<title>Duda e o Reino da Flor Dourada</title>
+<link rel="icon" href="../icone-192.png">
+<!-- O jogo da Duda é um só: mora em /jogo-duda/ (repositório próprio) e abre aqui dentro, para a tela cheia da Varanda continuar.
+     Mesmo endereço de internet = mesmo progresso, mesma cópia guardada e mesma versão nos dois lugares. -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2a1c4a; }
+  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  #espera { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center;
+    background: #2a1c4a url(../capas/duda.jpg) center 30% / cover; color: #fff; font: 700 20px/1.35 system-ui, Roboto, sans-serif; }
+  #espera::before { content: ""; position: absolute; inset: 0; background: #2a1c4ab8; }
+  #espera > * { position: relative; margin: 0; max-width: 460px; }
+  #espera[hidden] { display: none; }
+  #espera h1 { font-size: clamp(28px, 7vmin, 46px); line-height: 1.1; }
+  #espera button { font: inherit; min-height: 52px; padding: 0 28px; border: 0; border-radius: 26px; background: #fff8ec; color: #7d2c53; }
+  #espera #tentar { background: #d9407f; color: #fff; }
+  #espera button[hidden] { display: none; }
+</style>
+</head>
+<body>
+<iframe id="jogo" title="Duda e o Reino da Flor Dourada" allow="autoplay; fullscreen; screen-wake-lock; clipboard-write"></iframe>
+<div id="espera" role="status"><h1>Duda e o Reino da Flor Dourada</h1><p id="recado">Abrindo o jogo…</p><button id="tentar" hidden>Tentar de novo</button><button id="voltar">Voltar para a Varanda</button></div>
+<script>
+(function () {
+  const jogo = document.getElementById('jogo'), espera = document.getElementById('espera'), recado = document.getElementById('recado'), tentar = document.getElementById('tentar');
+  // endereço completo: chamado de dentro do jogo, o caminho curto seria contado a partir de /jogo-duda/
+  const casa = new URL('../index.html', location.href).href, voltar = function () { location.href = casa; };
+  let vigia = 0, comeco = 0;
+  // o jogo chegou? (a página de erro do navegador não deixa olhar dentro dela)
+  function chegou() { try { return !!jogo.contentDocument.getElementById('play-adventure'); } catch (e) { return false; } }
+  function falhou() {
+    clearInterval(vigia); tentar.hidden = false;
+    recado.textContent = 'O jogo da Duda não abriu. Na primeira vez ele precisa de internet: ligue o Wi-Fi e tente de novo.';
+  }
+  function abrir() {
+    tentar.hidden = true; recado.textContent = 'Abrindo o jogo…'; comeco = Date.now(); clearInterval(vigia);
+    jogo.src = '../../jogo-duda/';
+    vigia = setInterval(function () {
+      if (chegou()) { clearInterval(vigia); espera.hidden = true; try { jogo.contentWindow.focus(); } catch (e) {} }
+      else if (Date.now() - comeco > 30000) falhou();
+    }, 150);
+  }
+  jogo.addEventListener('load', function () { if (jogo.getAttribute('src') && !chegou()) setTimeout(function () { if (!chegou()) falhou(); }, 400); });
+  tentar.addEventListener('click', abrir);
+  document.getElementById('voltar').addEventListener('click', voltar);
+  // o botão "Jogos da Varanda" da capa da Duda chama aqui
+  window.voltarVaranda = voltar;
+  abrir();
+})();
+</script>
+</body>
+</html>
