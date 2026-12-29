@@ -32,6 +32,7 @@ body.escuro #sombra { background-color: rgba(6, 11, 20, .74); }
 .fixo { position: sticky; bottom: 0; z-index: 3; box-shadow: 0 -8px 22px 8px var(--noite); }
 .fixo.off { opacity: 1; filter: none; background: #111b2c; color: rgba(236, 229, 214, .55); }
 :focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; }
+.quemJoga .dica { margin: 0 0 6px; }
 .duplo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 input[type=text] { width: 100%; min-height: 54px; padding: 10px 14px; border: 1px solid var(--linha); border-radius: 6px; background: rgba(6, 11, 20, .85); font-size: 20px; user-select: text; -webkit-user-select: text; margin-bottom: 14px; }
 input::placeholder { color: rgba(236, 229, 214, .5); }

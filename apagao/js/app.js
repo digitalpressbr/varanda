@@ -21,6 +21,7 @@ const minusc = t => t[0].toLowerCase() + t.slice(1);
 let V = null, versao = 0, tela = 'menu', ocupado = false, fala = null, semRede = false;
 let perfil = ler('perfil', { nome: '', detetive: '' }), codigo = '', convite = false;
 let jogadores = ler('jogadores', []), busca = '', buscandoNomes = false, digitado = '', escolhido = '', detetive = '';   // tela de quem é você
+let pendente = null;            // o que a pessoa tocou antes de dizer o nome
 let abriu = false, deOnde = 'menu', notas = '';
 let modo = 'criar', dicas = ler('dicas', true), licoes = [], licaoAgora = '';      // escolha do nível e dicas do treino
 const FORA = ['nivel', 'menu', 'nomes', 'novo', 'entrar', 'regras'];      // telas fora da partida
@@ -76,11 +77,11 @@ const T = {
   menu() {
     cenario.fundo('casa'); som.ambiente('chuva', !abriu); som.tema(.2); abriu = true;
     const titulo = '<div class="titulo"><h1>O Apagão da Meia-Noite</h1><p>A luz caiu por 7 minutos. Quando voltou, Otávio Bragança estava morto.</p><p class="ouvir">Toque na tela para ouvir a tempestade</p></div><div class="estica"></div>', alto = `<div class="alto">${redondo(I.som(), 'som', som.ligado ? 'Desligar o som' : 'Ligar o som')}</div>`;
-    if (!temPerfil()) return `${alto}${titulo}<div>${bt('Já joguei', 'jaJoguei', '', 'forte')}${bt('Sou novo', 'souNovo')}</div>${bt('Outros jogos', 'sair', '', 'liso')}${marca}`;
-    const l = rede.guardadas();
-    return `${alto}${titulo}<div class="menuBts">${l.map((g, k) => bt(`Continuar<small>${esc(descreve(g))}</small>`, 'retomar', g.codigo, k ? '' : 'forte')).join('')}${bt('Criar partida', 'nivel', 'criar', l.length ? '' : 'forte')}${bt('Entrar com código', 'comCodigo')}</div>
+    // o menu aparece sempre inteiro; sem nome no aparelho, o jogo pergunta quem é só na hora de jogar
+    const l = rede.guardadas(), eu = temPerfil();
+    return `${alto}${titulo}${eu ? '' : `<div class="quemJoga"><p class="dica">Quem vai jogar?</p><div class="duplo">${bt('Já joguei', 'jaJoguei')}${bt('Sou novo', 'souNovo')}</div></div>`}<div class="menuBts">${l.map((g, k) => bt(`Continuar<small>${esc(descreve(g))}</small>`, 'retomar', g.codigo, k ? '' : 'forte')).join('')}${bt('Criar partida', 'nivel', 'criar', l.length ? '' : 'forte')}${bt('Entrar com código', 'comCodigo')}</div>
       <div class="duplo">${bt('Treinar sozinho', 'nivel', 'treino')}${bt('Como jogar', 'regras')}</div><div class="duplo">${bt(`${I.toca}Vídeo tutorial`, 'video', '', 'comIcone' + (ler('viuVideo', false) ? '' : ' guia'))}${bt('Ver em 360 graus', 'comodo')}</div><div class="duplo">${bt('Outros jogos', 'sair', '', 'liso')}${bt('Atualizar', 'atualizar', '', 'liso')}</div>
-      <button class="quemsou" data-f="jaJoguei"><img src="${src('rosto-' + perfil.detetive)}" decoding="sync" alt=""><span>Jogando: <b>${esc(perfil.nome)}</b></span><u>Trocar</u></button>${marca}`;
+      ${eu ? `<button class="quemsou" data-f="jaJoguei"><img src="${src('rosto-' + perfil.detetive)}" decoding="sync" alt=""><span>Jogando: <b>${esc(perfil.nome)}</b></span><u>Trocar</u></button>` : ''}${marca}`;
   },
   nivel() {
     cenario.fundo('casa', null, true);
@@ -118,7 +119,7 @@ const T = {
       <p><b>Interrogar</b> diz onde a pessoa estava e quem ela viu. Na primeira conversa, ela também pode dizer onde ouviu barulho: o culpado passou por lá. Só o culpado mente, e só sobre o minuto do crime.</p>
       <h3>3. Acuse</h3><p>Diga quem, com quê, por quê e onde. A acusação usa a rodada inteira. Quem gastar todas as chances sem acertar perde.</p>
       <h3>4. Vença</h3><p>Ganha quem desvendar primeiro. Se os dois acertarem na mesma rodada, ganha quem gastou menos fichas. Depois da rodada 12 amanhece, e cada um faz a última acusação.</p>
-      <h3>Níveis</h3><p><b>Easy:</b> 5 fichas por rodada e 3 acusações. Se errar, o jogo diz quantos itens você acertou.</p><p><b>Medium:</b> 4 fichas e 2 acusações.</p><p><b>Hard:</b> 3 fichas e 1 acusação.</p></div>${deOnde === 'menu' && temPerfil() ? `<div class="estica"></div>${bt('Aprender jogando, com dicas', 'aprender', '', 'forte fixo')}` : ''}`;
+      <h3>Níveis</h3><p><b>Easy:</b> 5 fichas por rodada e 3 acusações. Se errar, o jogo diz quantos itens você acertou.</p><p><b>Medium:</b> 4 fichas e 2 acusações.</p><p><b>Hard:</b> 3 fichas e 1 acusação.</p></div>${deOnde === 'menu' ? `<div class="estica"></div>${bt('Aprender jogando, com dicas', 'aprender', '', 'forte fixo')}` : ''}`;
   },
   espera() {
     cenario.fundo('casa', null, true);
@@ -303,7 +304,7 @@ function qualTela() {
   return V.fase;
 }
 function desenha() { const t = $('tela'), y = t.scrollTop, igual = t.dataset.t === tela + passo; troca(t, T[tela]()); t.dataset.t = tela + passo; t.scrollTop = tela === 'investigar' && comDicas() ? t.scrollHeight : igual ? y : 0; volumes(); prender(); atualizar.livre(); }
-function ir(t) { if (t !== tela) som.calarVoz(); tela = t; painel = null; desenhaPainel(); desenha(); }
+function ir(t) { if (t !== tela) som.calarVoz(); if (t === 'menu') pendente = null; tela = t; painel = null; desenhaPainel(); desenha(); }
 function chegou(r, manterFala) {
   if (r.versao === versao && !r.visao) return;
   const antes = V; versao = r.versao; if (!r.visao) return; V = r.visao;
@@ -398,9 +399,9 @@ const F = {
     usarPerfil(nome, detetive, novo);
   },
   // partidas
-  nivel(x) { modo = x; ir('nivel'); }, aprender() { dicas = true; gravar('dicas', dicas); F.nova('treino:easy'); },
+  nivel(x) { if (semNome('nivel', x)) return; modo = x; ir('nivel'); }, aprender() { if (semNome('aprender')) return; dicas = true; gravar('dicas', dicas); F.nova('treino:easy'); },
   dicas() { dicas = !dicas; gravar('dicas', dicas); licaoAgora = ''; som.clique(); if (painel) fecharPainel(); desenha(); if (!FORA.includes(tela)) avisar(dicas ? 'Dicas ligadas.' : 'Dicas desligadas. Para ligar de novo, abra o menu.'); },
-  comCodigo() { codigo = ''; convite = false; ir('entrar'); },
+  comCodigo() { if (semNome('comCodigo')) return; codigo = ''; convite = false; ir('entrar'); },
   async nova(x) {
     let nivel; [x, nivel] = x.split(':');
     lerCampos();
@@ -473,9 +474,11 @@ const F = {
   descobrir() { $('cobre').classList.add('oculto'); som.calar(false); },
 };
 let fechaCerto = 0, trocaTreino = 0;
+const semNome = (f, x) => { if (temPerfil()) return false; F.jaJoguei(); pendente = [f, x]; avisar('Primeiro, diga quem é você.'); return true; };
 function usarPerfil(nome, d, novo) {
   perfil = { nome, detetive: d }; gravar('perfil', perfil); busca = '';
   jogadores = [{ nome, detetive: d }, ...jogadores.filter(j => semAcento(j.nome) !== semAcento(nome))]; gravar('jogadores', jogadores);
+  if (pendente) { const [f, x] = pendente; pendente = null; return F[f](x); }
   if (convite) return ir('entrar'); if (novo) { deOnde = 'menu'; return ir('regras'); } ir('menu');
 }
 let nomesEm = 0;
