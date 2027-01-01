@@ -45,6 +45,9 @@ const I = {
   toca: icone('<path class="cheio" d="M8 5.5v13l11-6.500z"/>'),
   som: () => som.ligado ? icone('<path d="M4 9.5v5h3.5L12 18V6L7.500 9.500zM15.500 9a4 4 0 010 6M18 6.500a8 8 0 010 11"/>') : icone('<path d="M4 9.500v5h3.500L12 18V6L7.500 9.500zM16 10l4 4M20 10l-4 4"/>'),
 };
+// botão padrão de todos os jogos da Varanda: volta para a tela com todos eles
+const QUADROS = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="2"/><rect x="11" y="1" width="8" height="8" rx="2"/><rect x="1" y="11" width="8" height="8" rx="2"/><rect x="11" y="11" width="8" height="8" rx="2"/></svg>';
+const todosJogos = (cl = 'bt') => `<button class="${cl} todosJogos" data-f="sair">${QUADROS}Todos os jogos</button>`;
 const bt = (txt, f, x = '', cl = '') => `<button class="bt ${cl}" data-f="${f}" data-x="${esc(x)}">${txt}</button>`;
 const redondo = (ic, f, nome) => `<button class="redondo" data-f="${f}" aria-label="${nome}">${ic}</button>`;
 const topo = (t, volta, extra = '') => `<div class="topo">${volta ? redondo(I.volta, volta, 'Voltar') : ''}<h2>${t}</h2>${extra}</div>`;
@@ -76,11 +79,11 @@ const pilula = `<button class="pilula" data-f="abrir" data-x="sair">Sair</button
 const T = {
   menu() {
     cenario.fundo('casa'); som.ambiente('chuva', !abriu); som.tema(.2); abriu = true;
-    const titulo = '<div class="titulo"><h1>O Apagão da Meia-Noite</h1><p>A luz caiu por 7 minutos. Quando voltou, Otávio Bragança estava morto.</p><p class="ouvir">Toque na tela para ouvir a tempestade</p></div><div class="estica"></div>', alto = `<div class="alto">${redondo(I.som(), 'som', som.ligado ? 'Desligar o som' : 'Ligar o som')}</div>`;
+    const titulo = '<div class="titulo"><h1>O Apagão da Meia-Noite</h1><p>A luz caiu por 7 minutos. Quando voltou, Otávio Bragança estava morto.</p><p class="ouvir">Toque na tela para ouvir a tempestade</p></div><div class="estica"></div>', alto = `<div class="alto">${todosJogos('pilula')}${redondo(I.som(), 'som', som.ligado ? 'Desligar o som' : 'Ligar o som')}</div>`;
     // o menu aparece sempre inteiro; sem nome no aparelho, o jogo pergunta quem é só na hora de jogar
     const l = rede.guardadas(), eu = temPerfil();
     return `${alto}${titulo}${eu ? '' : `<div class="quemJoga"><p class="dica">Quem vai jogar?</p><div class="duplo">${bt('Já joguei', 'jaJoguei')}${bt('Sou novo', 'souNovo')}</div></div>`}<div class="menuBts">${l.map((g, k) => bt(`Continuar<small>${esc(descreve(g))}</small>`, 'retomar', g.codigo, k ? '' : 'forte')).join('')}${bt('Criar partida', 'nivel', 'criar', l.length ? '' : 'forte')}${bt('Entrar com código', 'comCodigo')}</div>
-      <div class="duplo">${bt('Treinar sozinho', 'nivel', 'treino')}${bt('Como jogar', 'regras')}</div><div class="duplo">${bt(`${I.toca}Vídeo tutorial`, 'video', '', 'comIcone' + (ler('viuVideo', false) ? '' : ' guia'))}${bt('Ver em 360 graus', 'comodo')}</div><div class="duplo">${bt('Outros jogos', 'sair', '', 'liso')}${bt('Atualizar', 'atualizar', '', 'liso')}</div>
+      <div class="duplo">${bt('Treinar sozinho', 'nivel', 'treino')}${bt('Como jogar', 'regras')}</div><div class="duplo">${bt(`${I.toca}Vídeo tutorial`, 'video', '', 'comIcone' + (ler('viuVideo', false) ? '' : ' guia'))}${bt('Ver em 360 graus', 'comodo')}</div>${bt('Atualizar', 'atualizar', '', 'liso')}
       ${eu ? `<button class="quemsou" data-f="jaJoguei"><img src="${src('rosto-' + perfil.detetive)}" decoding="sync" alt=""><span>Jogando: <b>${esc(perfil.nome)}</b></span><u>Trocar</u></button>` : ''}${marca}`;
   },
   nivel() {
@@ -112,12 +115,12 @@ const T = {
   regras() {
     cenario.fundo('casa', null, true);
     return `${topo('Como jogar', 'voltarRegras')}${bt(`${I.toca}Assistir ao vídeo, 3 minutos`, 'video', '', 'comIcone' + (ler('viuVideo', false) ? '' : ' forte'))}<div class="regras">
-      <h3>1. Arme um crime</h3><p>Escolha culpado, arma e motivo. Depois monte o caminho do culpado no escuro: 5 cômodos seguidos, sem repetir. Ele começa embaixo e só passa de um cômodo para o vizinho.</p><p>Em um desses cômodos foi o crime. Seu rival vai tentar descobrir qual, e por onde o culpado passou.</p>
+      <h3>1. Arme um crime</h3><p>Escolha culpado, arma e motivo. Depois monte o caminho do culpado no escuro: 5 cômodos seguidos, sem repetir. Ele começa embaixo e só passa de um cômodo para o vizinho.</p><p>Em um desses cômodos foi o crime. Por último, diga onde a arma ficou, onde estão as duas metades do papel e qual mentira o culpado conta. Isso vira pista para o seu rival.</p>
       <h3>2. Investigue o crime do rival</h3><p>Cada rodada dá algumas fichas. Andar, vasculhar e escutar gastam 1. Interrogar gasta 2.</p>
       <p><b>Vasculhar</b> abre o cômodo em 360 graus quando há sinal do crime. Procure sangue, pegadas, a arma e o papel rasgado. Toque para ampliar. O motivo certo aparece nas duas metades do papel.</p>
       <p><b>Escutar</b> mostra se o culpado passou por ali e a posição do cômodo no caminho dele, do 1º ao 5º.</p>
       <p><b>Interrogar</b> diz onde a pessoa estava e quem ela viu. Na primeira conversa, ela também pode dizer onde ouviu barulho: o culpado passou por lá. Só o culpado mente, e só sobre o minuto do crime.</p>
-      <h3>3. Acuse</h3><p>Diga quem, com quê, por quê e onde. A acusação usa a rodada inteira. Quem gastar todas as chances sem acertar perde.</p>
+      <h3>3. Acuse</h3><p>Diga quem, com quê, por quê e onde foi o crime. São só esses 4 itens. O caminho, os papéis, a mentira e o lugar onde a arma ficou são pistas para chegar neles.</p><p>A acusação usa a rodada inteira. Quem gastar todas as chances sem acertar perde.</p>
       <h3>4. Vença</h3><p>Ganha quem desvendar primeiro. Se os dois acertarem na mesma rodada, ganha quem gastou menos fichas. Depois da rodada 12 amanhece, e cada um faz a última acusação.</p>
       <h3>Níveis</h3><p><b>Easy:</b> 5 fichas por rodada e 3 acusações. Se errar, o jogo diz quantos itens você acertou.</p><p><b>Medium:</b> 4 fichas e 2 acusações.</p><p><b>Hard:</b> 3 fichas e 1 acusação.</p></div>${deOnde === 'menu' ? `<div class="estica"></div>${bt('Aprender jogando, com dicas', 'aprender', '', 'forte fixo')}` : ''}`;
   },
@@ -149,7 +152,7 @@ const T = {
     const so = rede.treino(), tt = so ? (pr[eu] ? 'Você desvendou o crime' : 'O culpado escapou') : t, pq = so ? (f.como === 'amanheceu' ? `Na última acusação você acertou ${f.certos[eu]} de 4.` : f.como === 'errou' ? 'Você gastou suas chances de acusar.' : pr[eu] ? `Você resolveu na rodada ${V.rodada} e gastou ${f.gastas[eu]} fichas.` : '') : porque;
     return `<div class="titulo"><h1>${tt}</h1>${pq ? `<p>${pq}</p>` : ''}${V.nivel ? `<p>Nível ${M.regra(V).nome}</p>` : ''}${p && !rede.treino() ? `<p>Placar: ${esc(V.nome)} ${p[0]}, ${rv} ${p[1]}.</p>` : ''}</div><div class="estica"></div>
       ${f.casoRival ? `<div><h3>O crime que você investigou</h3>${resumo(f.casoRival)}</div>` : ''}${V.meuCrime && !rede.treino() ? `<div><h3>O crime que você armou</h3>${resumo(V.meuCrime)}</div>` : ''}
-      <div>${V.rival && f.como !== 'desistiu' ? bt('Ver a cena de novo', 'cena') : ''}${bt('Jogar outra', 'outra', '', 'forte')}${bt('Menu', 'encerrar', '', 'liso')}</div>`;
+      <div>${V.rival && f.como !== 'desistiu' ? bt('Ver a cena de novo', 'cena') : ''}${bt('Jogar outra', 'outra', '', 'forte')}${todosJogos()}${bt('Menu', 'encerrar', '', 'liso')}</div>`;
   },
 };
 const resumo = c => `<div class="resumo">${[['Culpado', PESSOA[c.culpado][0]], ['Arma', ARMA[c.arma]], ['Motivo', MOTIVO[c.motivo][0]], ['Lugar', LUGAR[c.lugar || c.roteiro[c.minuto - 1]][0]], ['Hora', RELOGIO(c.minuto)], ['Caminho', c.roteiro.filter((l, i) => l !== c.roteiro[i - 1]).map(l => LUGAR[l][0]).join(', ')], ['Largou a arma', LUGAR[c.largou][0]], ['Papel', c.papeis.map(l => LUGAR[l][0]).join(' e ')], ['Mentira', 'Disse que estava ' + LUGAR[c.mentira][1]]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
@@ -254,9 +257,9 @@ const P = {
     const q = V.agora[V.pos];
     return `${topo(`Interrogar ${PESSOA[q][0]}`, null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">Onde você estava às...</p><div>${minutos().map(m => bt(RELOGIO(m) + (conhecido()[m] ? `, o culpado estava ${LUGAR[conhecido()[m]][1]}` : ''), 'perguntar', m, (tenta({ tipo: 'interrogar', quem: q, minuto: m }) ? 'off' : '') + guiado('interrogar', 'minuto', m))).join('')}</div>`;
   },
-  acusar: () => `${topo('Acusar', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">A acusação usa a rodada inteira. ${M.regra(V).acusacoes - V.acusacoes.length === 1 ? 'Esta é sua única chance.' : `Você tem ${chances()}.`}</p>${sugere() && sugere().itens ? `<p class="dica"><b>Dica:</b> marque ${sugere().itens}.</p>` : ''}${formAcusar('Acusar')}`,
-  opcoes: () => `${topo('Opções', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}${bt(som.ligado ? 'Desligar o som' : 'Ligar o som', 'som')}${rede.treino() ? bt(dicas ? 'Desligar as dicas' : 'Ligar as dicas', 'dicas') : ''}${bt('Como jogar', 'regras')}${V && V.meuCrime && !rede.treino() ? bt('Ver o crime que armei', 'abrir', 'meu') : ''}${bt('Sair e voltar depois', 'abrir', 'sair')}${bt('Desistir da partida', 'abrir', 'desistir', 'liso')}`,
-  sair: () => `${topo('Sair da partida?', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">Ela fica guardada de onde você parou${V.fase === 'investigar' ? `, na rodada ${V.rodada}` : ''}. Para voltar, abra O Apagão da Meia-Noite e toque em Continuar.</p>${bt('Continuar jogando', 'fecharPainel', '', 'forte')}${bt('Escolher outro jogo', 'sair')}${bt('Menu do Apagão', 'menu')}`,
+  acusar: () => `${topo('Acusar', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">Acerte quem foi, a arma, o motivo e o cômodo do crime. O caminho, os papéis e onde a arma ficou são só pistas.</p><p class="dica">A acusação usa a rodada inteira. ${M.regra(V).acusacoes - V.acusacoes.length === 1 ? 'Esta é sua única chance.' : `Você tem ${chances()}.`}</p>${sugere() && sugere().itens ? `<p class="dica"><b>Dica:</b> marque ${sugere().itens}.</p>` : ''}${formAcusar('Acusar')}`,
+  opcoes: () => `${topo('Opções', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}${bt(som.ligado ? 'Desligar o som' : 'Ligar o som', 'som')}${rede.treino() ? bt(dicas ? 'Desligar as dicas' : 'Ligar as dicas', 'dicas') : ''}${bt('Como jogar', 'regras')}${V && V.meuCrime && !rede.treino() ? bt('Ver o crime que armei', 'abrir', 'meu') : ''}${bt('Sair e voltar depois', 'abrir', 'sair')}${todosJogos()}${bt('Desistir da partida', 'abrir', 'desistir', 'liso')}`,
+  sair: () => `${topo('Sair da partida?', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">Ela fica guardada de onde você parou${V.fase === 'investigar' ? `, na rodada ${V.rodada}` : ''}. Para voltar, abra O Apagão da Meia-Noite e toque em Continuar.</p>${bt('Continuar jogando', 'fecharPainel', '', 'forte')}${bt('Menu do Apagão', 'menu')}${todosJogos()}`,
   meu: () => `${topo('O crime que você armou', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}${resumo(V.meuCrime)}`,
   desistir: () => `${topo('Desistir da partida?', null, redondo(I.fecha, 'fecharPainel', 'Fechar'))}<p class="dica">${rede.treino() ? 'O treino termina e a solução aparece.' : `${esc(V.rival ? V.rival.nome : 'Seu rival')} vence esta partida.`}</p>${bt('Continuar jogando', 'fecharPainel', '', 'forte')}${bt('Desistir', 'desistir')}`,
   caderno() {

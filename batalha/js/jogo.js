@@ -889,6 +889,11 @@ $('btGraficos').onclick = () => {
 $('btMenu').onclick = () => { tocar.clique(); irParaMenu(); };
 $('btSairPausa').onclick = () => { som.retomar(); tocar.clique(); sairDoJogo(); };
 $('btSair').onclick = () => { tocar.clique(); sairDoJogo(); };
+// dentro da Varanda o botão padrão "Todos os jogos" entra no lugar do "Sair do jogo" (na tela do nome quem decide é abrirNome)
+if (NA_VARANDA) {
+  for (const b of document.querySelectorAll('.todosJogos:not(#btOutrosJogos)')) { b.classList.remove('oculto'); b.onclick = () => { tocar.clique(); voltarParaOsJogos(); }; }
+  $('btSair').classList.add('oculto'); $('btSairPausa').classList.add('oculto');
+}
 $('btVoltarSair').onclick = () => { som.retomar(); irParaMenu(true); };
 $('btTiroAuto').onclick = () => { dados.tiroAuto = !dados.tiroAuto; salvar.gravar(dados); atualizarBotoesSom(); tocar.clique(); };
 $('btProxMenu').onclick = () => { tocar.clique(); irParaMenu(); };

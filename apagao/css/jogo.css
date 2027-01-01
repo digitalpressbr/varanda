@@ -39,7 +39,7 @@ input::placeholder { color: rgba(236, 229, 214, .5); }
 input.codigo { text-transform: uppercase; letter-spacing: .4em; text-align: center; font-size: 30px; }
 
 /* menu */
-.titulo { padding-top: 5vh; text-shadow: 0 2px 18px #000; }
+.titulo { padding-top: max(7vh, 66px); text-shadow: 0 2px 18px #000; }
 .titulo h1 { font-size: clamp(42px, 13vw, 74px); line-height: .98; }
 .titulo p { margin: 12px 0 0; max-width: 24em; }
 .marca { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; padding-top: 6px; }
@@ -156,7 +156,7 @@ textarea { width: 100%; min-height: 34vh; padding: 12px 14px; border: 1px solid 
 textarea::placeholder { color: rgba(236, 229, 214, .5); }
 @media (min-aspect-ratio: 1 / 1) { .grade.larga { grid-template-columns: repeat(4, 1fr); } .planta { aspect-ratio: 2; max-height: none; width: min(100%, 120vh); margin-left: auto; margin-right: auto; } .no { width: 19%; } }
 @media (orientation: landscape) and (max-height: 560px) {
-  #tela > * { max-width: 860px; } .titulo { padding-top: 0; } .titulo h1 { font-size: 42px; } .menuBts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  #tela > * { max-width: 860px; } .titulo { padding-top: 0; } .titulo h1 { font-size: 38px; padding: 4px 64px 0 156px; } .menuBts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
   .bt { min-height: 46px; padding: 8px 14px; } .grade.larga { grid-template-columns: repeat(4, 1fr); } #painel > * { max-width: 760px; } .planta { width: min(100%, 150vh); } .no img { height: 34px; } .topo { margin-bottom: 4px; }
   .onde { font-size: 24px; margin-top: 2px; } #tela .fala, #tela .ajuda, #tela .acoes, #tela .trio, #tela .onde { max-width: 54vw; margin-left: 0; } .fala { padding: 8px 12px; margin-bottom: 8px; } .fala img { width: 74px; } .trio .bt { font-size: 15px; }
   #pessoa { left: 78%; bottom: 0; height: 92%; width: 44vw; } #sombra { background-image: linear-gradient(90deg, rgba(6, 11, 20, .8), rgba(6, 11, 20, 0) 62%); }
@@ -178,3 +178,6 @@ textarea::placeholder { color: rgba(236, 229, 214, .5); }
 .comIcone { display: flex; align-items: center; justify-content: center; gap: 6px; } .comIcone svg { flex: none; width: 24px; height: 24px; } .cheio { fill: currentColor; stroke: none; }
 #video { position: fixed; inset: 0; z-index: 50; background: #04070d; display: grid; place-items: center; } #video video { width: 100%; height: 100%; object-fit: contain; grid-area: 1 / 1; } #video .abrindo { grid-area: 1 / 1; padding: 24px; text-align: center; font-size: 18px; max-width: 22em; }
 .fechaVideo { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 10px; z-index: 2; background: rgba(4, 7, 13, .7); } .fimVideo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, 84vw); padding: 14px; border-radius: 12px; background: rgba(8, 13, 23, .92); }
+/* botão padrão de voltar para todos os jogos da Varanda */
+.todosJogos { color: rgba(236, 229, 214, .88); } .todosJogos svg { width: 1em; height: 1em; fill: currentColor; margin-right: .5em; vertical-align: -.1em; }
+.alto .todosJogos { margin-right: auto; min-height: 36px; padding: 4px 14px; font-size: 14px; }

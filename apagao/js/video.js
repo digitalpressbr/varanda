@@ -1,5 +1,5 @@
 // Vídeo que ensina a jogar. Baixa uma vez, fica guardado no aparelho e escolhe o formato em pé ou deitado
-const ARQ = em => `video/tutorial-2-${em}.mp4`, jeito = () => innerWidth > innerHeight ? 'deitado' : 'em-pe';
+const ARQ = em => `video/tutorial-3-${em}.mp4`, jeito = () => innerWidth > innerHeight ? 'deitado' : 'em-pe';
 const guardado = {}; let corte = null;
 async function pega(em, conta) {
   if (guardado[em]) return guardado[em];
